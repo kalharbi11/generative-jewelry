@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# Ring site: one-time server setup.
+# Ubuntu 24.04 / 26.04 (Vultr, DigitalOcean...) or Raspberry Pi OS 64-bit.
+# Run as root from the cloned repo:   bash /opt/ring/setup.sh
+# Safe to run again (it skips what is already done).
+#
+# What it does
+#   1. 2 GB swap file (backup memory, so a 1 GB server never runs out)
+#   2. a "ring" user that runs the server (not root)
+#   3. PyPy for this CPU (falls back to the system Python if that fails)
+#   4. a secret STL export key in /etc/ring.env
+#   5. services: ring (the server) and ring-tunnel (free Cloudflare quick
+#      tunnel -> https://<random>.trycloudflare.com); both start on boot
+#      and restart if they crash
+#   6. firewall: only SSH comes in (the tunnel only goes out)
+#   7. helper commands: ring-url, ring-update, ring-logs
+# ---------------------------------------------------------------------------
+set -euo pipefail
+
+APP=/opt/ring
+PYPY_DIR=/opt/pypy
+PYPY_VERSIONS="3.12-v8.0.1 3.11-v8.0.1"      # tried in order (pypy.org/download.html)
+ENV_FILE=/etc/ring.env
+
+say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+[ "$(id -u)" -eq 0 ] || { echo "run as root"; exit 1; }
+[ -f "$APP/server.py" ] || { echo "expected the repo in $APP (server.py not found)"; exit 1; }
+
+case "$(uname -m)" in
+  x86_64)  PYPY_ARCH=linux64; DEB_ARCH=amd64 ;;
+  aarch64) PYPY_ARCH=aarch64; DEB_ARCH=arm64 ;;
+  *) echo "unsupported CPU: $(uname -m)"; exit 1 ;;
+esac
+
+say "Packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq curl ca-certificates bzip2 git ufw >/dev/null
+
+say "Swap"
+if [ "$(swapon --show --noheadings | wc -l)" -eq 0 ]; then
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  echo "2 GB swap added"
+else
+  echo "swap already present"
+fi
+
+say "User"
+id ring >/dev/null 2>&1 || useradd --system --home-dir "$APP" --shell /usr/sbin/nologin ring
+mkdir -p "$APP/exports"
+chown -R ring:ring "$APP/exports"
+
+say "PyPy"
+PY=""
+if [ -x "$PYPY_DIR/bin/pypy3" ] && "$PYPY_DIR/bin/pypy3" -c 'import sys' 2>/dev/null; then
+  PY="$PYPY_DIR/bin/pypy3"; echo "already installed"
+else
+  for v in $PYPY_VERSIONS; do
+    for ext in tar.gz tar.bz2; do
+      url="https://downloads.python.org/pypy/pypy$v-$PYPY_ARCH.$ext"
+      echo "trying $url"
+      if curl -fsSL "$url" -o /tmp/pypy.archive; then
+        rm -rf "$PYPY_DIR" && mkdir -p "$PYPY_DIR"
+        tar -xf /tmp/pypy.archive -C "$PYPY_DIR" --strip-components=1 && rm -f /tmp/pypy.archive
+        if "$PYPY_DIR/bin/pypy3" -c 'import sys'; then PY="$PYPY_DIR/bin/pypy3"; break 2; fi
+      fi
+    done
+  done
+fi
+if [ -z "$PY" ]; then
+  echo "PyPy download failed; trying the distro package"
+  apt-get install -y -qq pypy3 >/dev/null 2>&1 && PY="$(command -v pypy3)" || true
+fi
+if [ -z "$PY" ]; then
+  PY="$(command -v python3)"
+  echo "WARNING: using $PY (CPython). It works, just 3-5x slower than PyPy."
+fi
+ln -sf "$PY" /usr/local/bin/ring-python
+echo "interpreter: $PY ($(ring-python -c 'import sys; print(sys.implementation.name, sys.version.split()[0])'))"
+
+say "Export key"
+if [ ! -f "$ENV_FILE" ]; then
+  KEY="$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+  printf 'EXPORT_KEY=%s\nPORT=8000\n' "$KEY" > "$ENV_FILE"
+  chmod 640 "$ENV_FILE"; chown root:ring "$ENV_FILE"
+fi
+KEY="$(sed -n 's/^EXPORT_KEY=//p' "$ENV_FILE")"
+
+say "Ring server service"
+cat > /etc/systemd/system/ring.service <<EOF
+[Unit]
+Description=Ring server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ring
+WorkingDirectory=$APP
+EnvironmentFile=$ENV_FILE
+ExecStart=/usr/local/bin/ring-python -u server.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=$APP/exports
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+say "Cloudflare tunnel"
+if ! command -v cloudflared >/dev/null; then
+  curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$DEB_ARCH.deb" -o /tmp/cloudflared.deb
+  dpkg -i /tmp/cloudflared.deb >/dev/null && rm -f /tmp/cloudflared.deb
+fi
+cloudflared --version | head -1
+# free quick tunnel: random https address, changes when this service restarts.
+# For your own domain later: create a tunnel in the Cloudflare dashboard, run
+# its "cloudflared service install <token>" command here, then
+#   systemctl disable --now ring-tunnel
+cat > /etc/systemd/system/ring-tunnel.service <<EOF
+[Unit]
+Description=Cloudflare quick tunnel for the ring site
+After=network-online.target ring.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=true
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+say "Helper commands"
+cat > /usr/local/bin/ring-url <<'EOF'
+#!/bin/sh
+# prints the current public address of the site
+# (only the tunnel's current run, so an old address is never shown)
+ID="$(systemctl show -p InvocationID --value ring-tunnel 2>/dev/null)"
+[ -n "$ID" ] || exit 0
+journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="$ID" 2>/dev/null \
+  | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | grep -v '^https://api\.' | tail -1
+EOF
+cat > /usr/local/bin/ring-update <<'EOF'
+#!/bin/sh
+# pull the latest files from GitHub and restart the server (the address stays the same)
+set -e
+cd /opt/ring
+GIT_SSH_COMMAND="ssh -i /root/.ssh/ring_deploy -o IdentitiesOnly=yes" git pull --ff-only
+systemctl restart ring
+echo "updated to $(git log -1 --format='%h %s')"
+EOF
+cat > /usr/local/bin/ring-logs <<'EOF'
+#!/bin/sh
+# live server log (Ctrl+C to leave)
+journalctl -u ring -f -n 30 -o cat
+EOF
+chmod 755 /usr/local/bin/ring-url /usr/local/bin/ring-update /usr/local/bin/ring-logs
+
+say "Firewall"
+ufw allow OpenSSH >/dev/null
+ufw --force enable >/dev/null
+echo "incoming: SSH only"
+
+say "Starting"
+systemctl daemon-reload
+systemctl enable --now ring.service >/dev/null 2>&1
+systemctl restart ring.service
+for i in $(seq 1 60); do curl -fs -m 1 http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
+curl -fs -m 2 http://127.0.0.1:8000/health >/dev/null || { echo "server did not start:"; journalctl -u ring -n 30 --no-pager -o cat; exit 1; }
+echo "server is up"
+systemctl enable --now ring-tunnel.service >/dev/null 2>&1
+URL=""
+for i in $(seq 1 45); do URL="$(ring-url)"; [ -n "$URL" ] && break; sleep 1; done
+
+say "Done"
+if [ -n "$URL" ]; then
+  echo "Your site:        $URL"
+  echo "Studio (STL):     $URL/?studio=$KEY"
+else
+  echo "The tunnel is still starting. Run  ring-url  in a minute to see the address."
+  echo "Studio (STL):     <address>/?studio=$KEY"
+fi
+echo
+echo "Keep the studio link private. Useful commands:"
+echo "  ring-url      show the public address (it changes if the server reboots)"
+echo "  ring-update   pull new files from GitHub and restart"
+echo "  ring-logs     watch the server log"
+echo "  cd $APP && ring-python bench.py     speed test"
