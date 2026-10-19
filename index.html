@@ -7,7 +7,7 @@
 <meta name="description" content="Rock, seed 01: a made-to-order ring in 925 silver. Shape it with five parameters.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #f1f0ec;        /* page */
@@ -89,7 +89,7 @@
 
   .col { min-width: 0; padding: 18px 20px 16px; border-right: 1px solid var(--ink); transition: background .15s;
          display: grid; column-gap: 12px;
-         grid-template-columns: 52px minmax(0, 1fr) 26px;
+         grid-template-columns: 52px minmax(0, 1fr) auto;
          grid-template-rows: 26px minmax(10px, 1fr) 34px 44px 14px minmax(10px, 1fr) auto;
          grid-template-areas:
            "lab  lab   regen"
@@ -101,9 +101,12 @@
            "foot foot  foot "; }
   .col.active { background: var(--paper); }
   .col .lab { grid-area: lab; align-self: center; white-space: nowrap; }
-  .regen { grid-area: regen; width: 26px; height: 26px; border: 1px solid var(--ink); display: grid; place-items: center; }
+  .regen { grid-area: regen; justify-self: end; align-self: center; height: 22px; padding: 0 9px; border: 1px solid var(--ink);
+           font: 300 9.5px/1 var(--mono); letter-spacing: .06em; white-space: nowrap; transition: background .15s, color .15s; }
   .regen:hover { background: var(--ink); color: #fff; }
-  .regen svg { transition: transform .45s cubic-bezier(.3,.7,.2,1); }
+  .regen.flash { animation: flash .4s ease-out; }
+  @keyframes flash { from { background: var(--ink); color: #fff; } }
+  .regen .rv { display: none; }
   .num { grid-area: num; width: 52px; height: 34px; border: 1px solid var(--ink); border-radius: 0; background: var(--paper);
          text-align: center; padding: 0; font: 400 13px var(--mono); }
   .num:focus { outline: none; box-shadow: inset 0 0 0 1px var(--ink); }
@@ -125,6 +128,7 @@
   .size { min-width: 0; padding: 18px 20px 16px; border-right: 1px solid var(--ink); display: flex; flex-direction: column; }
   .size .h { display: flex; justify-content: space-between; align-items: center; height: 26px; }
   .size .h button:hover { color: var(--ink); }
+  .size-now { display: none; }
   .sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 22px; }
   .sizes button { height: 32px; border: 1px solid var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
   .sizes button:hover { background: var(--paper); }
@@ -184,32 +188,72 @@
   }
 
   /* ------------------------------------------------------------ phones */
-  @media (max-width: 760px) {
-    body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-    .nav1 { grid-template-columns: 1fr auto; padding: 0 16px; }
+  /* shared compact pieces for phones (portrait and landscape): two-line
+     control rows, size as one line, order as a small black box in the corner */
+  @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+    .nav1 { height: var(--nav); grid-template-columns: 1fr auto; padding: 0 16px; }
+    .wm { font-size: 19px; }
     .links, .nav-r .acct { display: none; }
-    .seeds { justify-content: flex-start; gap: 24px; padding: 0 16px; overflow-x: auto; white-space: nowrap; }
-    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
-           grid-template-areas: "stage" "console" "intro"; }
-    .stage { height: 58svh; min-height: 320px; }
+    .stage .bl { left: 16px; bottom: 9px; }
+    .stage .br { right: 16px; bottom: 9px; }
     .intro { border-right: 0; padding: 26px 16px 30px; overflow: visible; }
     .lede { font-size: 16px; }
-    .console { grid-template-columns: minmax(0, 1fr); }
-    .col { grid-column: auto; height: auto; padding: 14px 16px 12px; border-right: 0; row-gap: 2px;
-           grid-template-columns: 64px minmax(0, 1fr) 26px;
-           grid-template-rows: 26px 40px auto;
-           grid-template-areas: "lab word regen" "num trk trk" "foot ends ends"; }
-    .col .num { align-self: center; width: 48px; height: 30px; }
-    .col .word { font-size: 12.5px; }
-    .col .foot { font-size: 9px; }
-    .size { grid-column: auto; border-right: 0; padding: 14px 16px 16px; }
-    .sizes { grid-template-columns: repeat(6, 1fr); margin-top: 12px; }
-    .size .f { margin-top: 12px; }
-    .buy { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; height: calc(64px + env(safe-area-inset-bottom));
-           min-height: 0; padding: 0 16px env(safe-area-inset-bottom); display: grid; grid-template-columns: 1fr auto;
-           grid-template-rows: auto auto; align-content: center; column-gap: 12px; }
-    .buy .lead { margin-top: 4px; grid-column: 1; }
-    .buy .price { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 28px; align-self: center; }
+
+    .console { grid-template-columns: minmax(0, 1fr) auto; }
+    .col { grid-column: 1 / -1; height: auto; min-height: 0; padding: 7px 16px 6px; border-right: 0;
+           border-bottom: 1px solid var(--hair); column-gap: 12px; row-gap: 3px; align-content: center;
+           grid-template-columns: 58px minmax(0, 1fr) auto;
+           grid-template-rows: 18px 22px;
+           grid-template-areas: "lab word regen" "num trk trk"; }
+    .col:nth-child(3n) { border-right: 0; }
+    .col .lab { font-size: 9.5px; }
+    .col .num { align-self: center; width: 44px; height: 22px; font-size: 11.5px; }
+    .col .word { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .col .track { margin: -3px 0 -6px; }          /* a taller touch area than it looks */
+    .col .ends, .col .foot { display: none; }
+    .regen { height: 18px; padding: 0 8px; font-size: 9px; align-self: start; }
+    .regen .rv { display: inline; }
+
+    .size { grid-column: 1; height: var(--bottom); padding: 0 12px 0 16px; border-right: 0; border-bottom: 0;
+            justify-content: center; }
+    .size .h { height: 100%; }
+    .size .h > span.mono, .size .sizes, .size .f, #guide-btn { display: none; }
+    .size-now { display: inline; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .size-now u { font: 300 9px var(--mono); letter-spacing: .06em; text-decoration: none; border: 1px solid var(--ink);
+                  padding: 3px 8px; margin-left: 10px; vertical-align: 1px; }
+
+    .buy { grid-column: 2; position: static; height: var(--bottom); min-height: 0; padding: 0 16px;
+           display: flex; flex-direction: row; align-items: center; gap: 14px; }
+    .buy .lead { display: none; }
+    .buy .price { margin: 0; font: 400 15px/1 var(--sans); letter-spacing: 0; align-self: center; }
+  }
+
+  /* portrait phones: everything above the fold, description below */
+  @media (max-width: 760px) {
+    :root { --nav: 44px; --seedbar: 34px; --row: 54px; --bottom: 48px; }
+    .page { height: auto; min-height: 0; }
+    .seeds { height: var(--seedbar); justify-content: flex-start; gap: 22px; padding: 0 16px; overflow-x: auto; white-space: nowrap; }
+    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
+           grid-template-areas: "stage" "console" "intro"; }
+    .stage { height: calc(100svh - var(--nav) - var(--seedbar) - 5 * var(--row) - var(--bottom) - 3px); min-height: 150px; }
+    .col { height: var(--row); }
+    .console { border-bottom: 1px solid var(--ink); }
+  }
+
+  /* landscape phones: ring on the left, the controls in a column on the right */
+  @media (max-height: 500px) and (orientation: landscape) {
+    :root { --nav: 38px; --bottom: 44px; }
+    .page { height: auto; min-height: 0; }
+    .seeds { display: none; }
+    .app { grid-template-columns: minmax(0, 1fr) minmax(330px, 46%);
+           grid-template-rows: calc(100svh - var(--nav) - 1px) auto;
+           grid-template-areas: "stage console" "intro intro"; }
+    .stage { height: auto; border-bottom: 1px solid var(--ink); }
+    .console { grid-template-rows: repeat(5, minmax(0, 1fr)) var(--bottom); border-left: 1px solid var(--ink);
+               border-bottom: 1px solid var(--ink); }
+    .col { padding-top: 4px; padding-bottom: 4px; }
+    .col:nth-child(5) { border-bottom-color: var(--ink); }
+    .intro { padding-left: 22px; padding-right: 22px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -257,7 +301,7 @@
 
     <section class="console" id="console" aria-label="Shape your ring">
       <div class="size" id="size">
-        <div class="h"><span class="mono">Size · US</span><button class="mono mute" id="guide-btn">Guide</button></div>
+        <div class="h"><span class="mono">Size · US</span><button class="size-now" id="size-now"></button><button class="mono mute" id="guide-btn">Guide</button></div>
         <div class="sizes" id="sizes" role="group" aria-label="Ring size"></div>
         <div class="f"><span class="mono mute" id="dia">Ø — mm</span>
           <span class="arrows"><button id="sz-prev" aria-label="Smaller sizes">‹</button><button id="sz-next" aria-label="Larger sizes">›</button></span></div>
@@ -415,7 +459,8 @@ function setMesh(buf) {
 
 function frame() {                              // once; after that the camera is the visitor's
   const r = geom.boundingSphere.radius;
-  const dist = r * 4.9 * Math.max(1, 0.9 / camera.aspect);   // portrait screens step back
+  const small = stage.clientWidth < 760 || stage.clientHeight < 420;   // phone plates are small
+  const dist = r * (small ? 5.2 : 5.9) * Math.max(1, 0.9 / camera.aspect);   // portrait plates step back
   camera.position.set(2.6, 1.7, 3.9).normalize().multiplyScalar(dist);
   controls.minDistance = r * 2.6;
   controls.maxDistance = r * 9;
@@ -435,7 +480,6 @@ renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, came
 // ======================================================================
 // controls
 // ======================================================================
-const ICON = '<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M10.6 4.2A4.6 4.6 0 1 0 11.1 8" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M11.2 1.6v3h-3" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
 const ui = {};
 
 function buildControls() {
@@ -446,7 +490,7 @@ function buildControls() {
     col.className = 'col';
     col.innerHTML = `
       <span class="lab mono">${pad(i + 1)} ${m.label}</span>
-      <button class="regen" aria-label="New ${m.label.toLowerCase()} variation">${ICON}</button>
+      <button class="regen" aria-label="New ${m.label.toLowerCase()} variation">regenerate<span class="rv"></span></button>
       <input class="num" inputmode="numeric" maxlength="3" aria-label="${m.label}, 0 to 100">
       <span class="word"></span>
       <div class="track" role="slider" tabindex="0" aria-label="${m.label}" aria-valuemin="0" aria-valuemax="100">
@@ -457,17 +501,17 @@ function buildControls() {
     const el = {
       col, m, num: col.querySelector('.num'), word: col.querySelector('.word'), track: col.querySelector('.track'),
       line: col.querySelector('.line'), dot: col.querySelector('.dot'), regen: col.querySelector('.regen'),
-      icon: col.querySelector('.regen svg'), prev: col.querySelector('.prev'), vr: col.querySelector('.var'), turns: 0,
+      rv: col.querySelector('.rv'), prev: col.querySelector('.prev'), vr: col.querySelector('.var'),
     };
     ui[k] = el;
     bindTrack(k, el);
     bindNumber(k, el);
-    el.regen.onclick = () => { values[k + '_seed'] += 1; spin(el, 1); changed(k); };
-    el.prev.onclick = () => { if (values[k + '_seed'] > 0) { values[k + '_seed'] -= 1; spin(el, -1); changed(k); } };
+    el.regen.onclick = () => { values[k + '_seed'] += 1; flash(el); changed(k); };
+    el.prev.onclick = () => { if (values[k + '_seed'] > 0) { values[k + '_seed'] -= 1; flash(el); changed(k); } };
   });
 }
 
-function spin(el, dir) { el.turns += dir; el.icon.style.transform = `rotate(${el.turns * 360}deg)`; }
+function flash(el) { el.regen.classList.remove('flash'); void el.regen.offsetWidth; el.regen.classList.add('flash'); }
 
 function setValue(k, v) {
   v = Math.max(0, Math.min(100, Math.round(v)));
@@ -494,6 +538,7 @@ function paint(k) {
   el.track.setAttribute('aria-valuenow', v);
   el.track.setAttribute('aria-valuetext', v + ', ' + el.word.textContent);
   el.vr.textContent = 'var ' + pad(s);
+  el.rv.textContent = s ? ' · ' + pad(s) : '';
   el.prev.hidden = s === 0;
 }
 
@@ -571,6 +616,7 @@ function paintSize(keepWindow) {
   }
   const quarter = Math.abs(s * 2 - Math.round(s * 2)) > 1e-9;
   $('dia').textContent = (quarter ? 'US ' + fmtSize(s) + ' · ' : '') + 'Ø ' + innerDia(s).toFixed(2) + ' mm';
+  $('size-now').innerHTML = `US ${fmtSize(s)} &nbsp;·&nbsp; Ø ${innerDia(s).toFixed(2)} mm<u>size</u>`;
   $('sz-prev').disabled = winStart <= RS.min;
   $('sz-next').disabled = winStart >= RS.max - 2.5;
 }
@@ -656,6 +702,7 @@ function closeSheet() { sheet.hidden = true; lastFocus && lastFocus.focus(); }
 sheet.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
 
+$('size-now').onclick = () => $('guide-btn').click();
 $('guide-btn').onclick = () => {
   let rows = '';
   for (let s = RS.min; s <= RS.max + 1e-9; s += RS.step) {
