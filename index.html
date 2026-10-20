@@ -326,7 +326,8 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js';
+import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js';
 
 // ======================================================================
 // settings
@@ -433,11 +434,15 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);           // the CSS plate colour shows through
 // ---- look: tweak these to taste
 const LOOK = {
-  exposure: 0.9,        // overall brightness (was 1.0 with Neutral)
-  envIntensity: 0.75,   // soft room reflections; lower = darker, more contrast
-  keyLight: 2.2,        // hard top-left light for crisp highlights on the facets
+  exposure: 1.0,        // overall brightness (was 1.0 with Neutral)
+  envIntensity: 1.2,    // studio reflections (softboxes in a darker room)
+  keyLight: 1.6,        // hard top-left light for crisp highlights on the facets
   color: 0xdedad3,      // silver tint (lower = darker metal)
-  roughness: 0.34,      // satin, like a cast + brushed finish
+  roughness: 0.3,       // satin, like a cast + brushed finish
+  brushed: 0.55,        // 0 = plain satin, 1 = strongly brushed around the band
+  brushAngle: Math.PI / 2,   // direction the highlights stretch (0 = around the band)
+  shadow: 0.55,         // floor shadow strength (0 = off)
+  shadowBlur: 2.4,      // floor shadow softness
   aoDepth: 0.16,        // mm: how deep a low spot must be to reach full shadow
   aoFloor: 0.28,        // brightness at the deepest spots (0 = black)
   aoSpread: 6,          // smoothing passes: higher = wider, softer shadows
@@ -448,7 +453,24 @@ stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+// A small photo studio for the metal to reflect: darker walls, a big softbox
+// above-left, light strips at the sides and a pale floor. Built once.
+function studioEnv() {
+  const s = new THREE.Scene();
+  const lit = v => new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(v), side: THREE.DoubleSide });
+  s.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), lit(0.19)));          // the room
+  const panel = (w, h, v, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit(v));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
+  };
+  panel(4.5, 3.5, 7, -2.2, 4.6, 1.8);     // key softbox, above-left-front
+  panel(1.1, 5, 3.2, 4.8, 0.6, 0.8);      // strip, right
+  panel(1.1, 5, 1.8, -4.8, 0.4, -1.2);    // strip, left
+  panel(3.5, 1.4, 2.2, 0.6, 1.4, -4.8);   // rim, behind
+  panel(9, 9, 0.45, 0, -4.9, 0);          // pale floor bounce
+  return pmrem.fromScene(s, 0.02).texture;
+}
+scene.environment = studioEnv();
 scene.environmentIntensity = LOOK.envIntensity;
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 1000);
@@ -464,8 +486,9 @@ key.position.set(-3, 5, 4);
 camera.add(key);                               // light follows the view, so highlights stay readable
 scene.add(camera);
 
-const silver = new THREE.MeshStandardMaterial({
+const silver = new THREE.MeshPhysicalMaterial({
   color: LOOK.color, metalness: 1.0, roughness: LOOK.roughness, vertexColors: true,
+  anisotropy: LOOK.brushed, anisotropyRotation: LOOK.brushAngle,
 });
 // the script builds the ring in the XZ plane, finger along Y, heavy top at +Z
 const holder = new THREE.Group();
@@ -501,6 +524,7 @@ function setMesh(buf) {
   geom.computeVertexNormals();
   shadeCavities();
   geom.computeBoundingSphere();
+  bakeShadow();
   if (!framed) { frame(); framed = true; }
 }
 
@@ -542,6 +566,78 @@ function shadeCavities() {
     out[o] = out[o + 1] = out[o + 2] = g;
   }
   col.needsUpdate = true;
+
+  // tangents running around the band (finger axis = local Y), for the brushed look
+  let tg = geom.attributes.tangent;
+  if (!tg || tg.array.length !== nv * 4) {
+    tg = new THREE.BufferAttribute(new Float32Array(nv * 4), 4);
+    geom.setAttribute('tangent', tg);
+  }
+  const ta = tg.array;
+  for (let v = 0, o = 0; v < nv; v++, o += 3) {
+    let x = p[o + 2], y = 0, z = -p[o];                       // Y × position
+    const d = x * n[o] + z * n[o + 2];
+    x -= d * n[o]; y -= d * n[o + 1]; z -= d * n[o + 2];      // flatten onto the surface
+    const l = Math.hypot(x, y, z) || 1;
+    ta[4 * v] = x / l; ta[4 * v + 1] = y / l; ta[4 * v + 2] = z / l; ta[4 * v + 3] = 1;
+  }
+  tg.needsUpdate = true;
+}
+
+// ---- soft floor shadow under the ring. The camera orbits but the ring and
+// floor stay put, so it's rendered only when the mesh changes, never per frame.
+const SH = { res: 512 };
+const shadowGroup = new THREE.Group();
+scene.add(shadowGroup);
+const rtA = new THREE.WebGLRenderTarget(SH.res, SH.res), rtB = new THREE.WebGLRenderTarget(SH.res, SH.res);
+rtA.texture.generateMipmaps = rtB.texture.generateMipmaps = false;
+const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2),
+  new THREE.MeshBasicMaterial({ map: rtA.texture, transparent: true, opacity: LOOK.shadow, depthWrite: false }));
+shadowPlane.scale.y = -1;                       // the texture is seen from below
+shadowPlane.renderOrder = -1;
+shadowGroup.add(shadowPlane);
+const blurPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1));
+blurPlane.visible = false;
+shadowGroup.add(blurPlane);
+const shadowCam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, 1);
+shadowCam.rotation.x = Math.PI / 2;             // looks up at the ring from the floor
+shadowGroup.add(shadowCam);
+const depthMat = new THREE.MeshDepthMaterial({ depthTest: false, depthWrite: false });
+depthMat.onBeforeCompile = sh => {
+  sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );',
+    'gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * 1.6 );');
+};
+const hBlur = new THREE.ShaderMaterial(HorizontalBlurShader), vBlur = new THREE.ShaderMaterial(VerticalBlurShader);
+hBlur.depthTest = vBlur.depthTest = false;
+function blurShadow(a) {
+  blurPlane.visible = true;
+  blurPlane.material = hBlur; hBlur.uniforms.tDiffuse.value = rtA.texture; hBlur.uniforms.h.value = a / 256;
+  renderer.setRenderTarget(rtB); renderer.render(blurPlane, shadowCam);
+  blurPlane.material = vBlur; vBlur.uniforms.tDiffuse.value = rtB.texture; vBlur.uniforms.v.value = a / 256;
+  renderer.setRenderTarget(rtA); renderer.render(blurPlane, shadowCam);
+  blurPlane.visible = false;
+}
+function bakeShadow() {
+  shadowGroup.visible = LOOK.shadow > 0;
+  if (!shadowGroup.visible) return;
+  holder.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(holder), size = box.getSize(new THREE.Vector3());
+  const w = Math.max(size.x, size.z) * 1.9, h = size.y * 0.55;     // only the lower part casts
+  shadowGroup.position.set((box.min.x + box.max.x) / 2, box.min.y + 0.01, (box.min.z + box.max.z) / 2);
+  shadowPlane.scale.set(w, -1, w);
+  blurPlane.scale.set(w, w, 1);
+  blurPlane.rotation.x = Math.PI / 2;
+  Object.assign(shadowCam, { left: -w / 2, right: w / 2, top: w / 2, bottom: -w / 2, far: h });
+  shadowCam.updateProjectionMatrix();
+  shadowGroup.updateMatrixWorld(true);
+  const bg = scene.background, env = scene.environment;
+  scene.background = null; scene.overrideMaterial = depthMat; shadowPlane.visible = false;
+  renderer.setRenderTarget(rtA); renderer.clear(); renderer.render(scene, shadowCam);
+  scene.overrideMaterial = null; scene.background = bg; scene.environment = env;
+  blurShadow(LOOK.shadowBlur);
+  blurShadow(LOOK.shadowBlur * 0.4);
+  renderer.setRenderTarget(null);
+  shadowPlane.visible = true;
 }
 
 // indexed quad mesh (desert): int32 -2, nv, nq, float32 xyz * nv, uint32 quad * nq
@@ -560,6 +656,7 @@ function setIndexed(buf, nv, nq) {
   geom.computeVertexNormals();
   shadeCavities();
   geom.computeBoundingSphere();
+  bakeShadow();
   if (!framed) { frame(); framed = true; }
 }
 
