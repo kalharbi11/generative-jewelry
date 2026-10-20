@@ -150,11 +150,25 @@ journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="$ID" 2>/dev/null \
 EOF
 cat > /usr/local/bin/ring-update <<'EOF'
 #!/bin/sh
-# pull the latest files from GitHub and restart the server (the address stays the same)
+# pull the latest files from GitHub; restart the server only if Python changed
+# (index.html is read from disk on every request, so HTML goes live without a restart)
 set -e
 cd /opt/ring
-GIT_SSH_COMMAND="ssh -i /root/.ssh/ring_deploy -o IdentitiesOnly=yes" git pull --ff-only
-systemctl restart ring
+OLD="$(git rev-parse HEAD)"
+GIT_SSH_COMMAND="ssh -i /root/.ssh/ring_deploy -o IdentitiesOnly=yes" git pull --ff-only -q
+NEW="$(git rev-parse HEAD)"
+if [ "$OLD" = "$NEW" ]; then
+  echo "already up to date ($(git log -1 --format='%h %s'))"
+  exit 0
+fi
+if git diff --name-only "$OLD" "$NEW" | grep -qE '\.py$|^setup\.sh$'; then
+  systemctl restart ring
+  for i in $(seq 1 60); do curl -fs -m 1 http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
+  curl -fs -m 2 http://127.0.0.1:8000/health >/dev/null || { echo "server did not come back:"; journalctl -u ring -n 30 --no-pager -o cat; exit 1; }
+  echo "python changed: server restarted"
+else
+  echo "no python changes: no restart needed"
+fi
 echo "updated to $(git log -1 --format='%h %s')"
 EOF
 cat > /usr/local/bin/ring-logs <<'EOF'

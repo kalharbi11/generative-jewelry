@@ -1,0 +1,26 @@
+# Updates the Vultr server whenever you push to main,
+# and adds a "Run workflow" button under the Actions tab.
+name: Deploy to server
+
+on:
+  push:
+    branches: [main]        # change to master if that is your branch name
+  workflow_dispatch:        # the manual button
+
+concurrency: deploy         # two quick pushes never deploy at the same time
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pull and restart on the server
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # this key can only run ring-update on the server (see authorized_keys)
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes root@"$HOST"
