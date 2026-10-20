@@ -2,261 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rock — Seed 01</title>
-<meta name="description" content="Rock, seed 01: a made-to-order ring in 925 silver. Shape it with five parameters.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ring Generator</title>
 <style>
-  :root {
-    --bg: #f1f0ec;        /* page */
-    --stage: #e9e8e4;     /* viewer plate */
-    --paper: #ffffff;     /* active column, inputs */
-    --ink: #151515;
-    --mute: #8b8984;
-    --hair: #d4d2cc;
-    --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
-    --sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink); }
-  body { font: 400 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
-  button, input { font: inherit; color: inherit; }
-  button { background: none; border: 0; padding: 0; cursor: pointer; }
-  a { color: inherit; text-decoration: none; }
-  :focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
-
-  .mono { font: 400 10.5px/1.2 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
-  .mute { color: var(--mute); }
-
-  /* ------------------------------------------------------------ frame */
-  .page { display: grid; grid-template-rows: auto auto 1fr; height: 100svh; min-height: 760px; }
-
-  .nav1 { height: 50px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-          padding: 0 26px; border-bottom: 1px solid var(--hair); }
-  .wm { font: 500 21px/1 var(--sans); letter-spacing: -.03em; }
-  .links { display: flex; gap: 28px; }
-  .nav-r { justify-self: end; display: flex; gap: 22px; }
-  .links a:hover, .nav-r a:hover { color: var(--mute); }
-
-  .seeds { height: 44px; display: flex; justify-content: center; align-items: center; gap: 34px;
-           border-bottom: 1px solid var(--ink); }
-  .seeds a { padding: 3px 0; border-bottom: 1px solid transparent; }
-  .seeds a[aria-current] { border-color: var(--ink); }
-  .seeds .soon { color: var(--mute); cursor: default; }
-
-  .app { display: grid; min-height: 0;
-         grid-template-columns: 420px minmax(0, 1fr);
-         grid-template-rows: minmax(0, 1fr) 260px;
-         grid-template-areas: "intro stage" "console console"; }
-
-  /* ------------------------------------------------------------ intro + specs */
-  .intro { grid-area: intro; display: flex; flex-direction: column; min-height: 0; overflow: auto;
-           padding: 30px 28px 24px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-  .lede { margin: 0; font: 400 17px/1.45 var(--sans); letter-spacing: -.005em; max-width: 30em; }
-  .spec { margin: 28px 0 0; margin-top: auto; padding-top: 28px; display: grid; grid-template-columns: 128px 1fr; }
-  .spec dt, .spec dd { margin: 0; padding: 8px 0; min-height: 41px; display: flex; align-items: center;
-                       border-bottom: 1px solid var(--hair); }
-  .spec dd.code .n { white-space: nowrap; }
-  .spec dd { font-size: 13.5px; font-variant-numeric: tabular-nums; }
-  .spec dd.code { font: 400 11.5px/1.6 var(--mono); letter-spacing: .04em; }
-  .studio { margin-top: 14px; align-self: flex-start; border: 1px solid var(--ink); padding: 7px 10px; }
-  .studio:hover { background: var(--ink); color: #fff; }
-
-  /* ------------------------------------------------------------ viewer */
-  .stage { grid-area: stage; position: relative; overflow: hidden; min-height: 0;
-           background: var(--stage); border-bottom: 1px solid var(--ink); }
-  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none;
-                  cursor: grab; touch-action: none; }
-  .stage canvas:active { cursor: grabbing; }
-  .stage .tag { position: absolute; pointer-events: none; }
-  .stage .bl { left: 22px; bottom: 18px; }
-  .stage .br { right: 22px; bottom: 18px; display: flex; align-items: center; gap: 8px; }
-  .stage .sqr { width: 7px; height: 7px; background: var(--ink); }
-  .stage.solving .sqr { animation: blink .7s steps(2) infinite; }
-  @keyframes blink { 50% { background: transparent; box-shadow: inset 0 0 0 1px var(--ink); } }
-  .progress { position: absolute; left: 0; right: 0; top: 0; height: 1px; overflow: hidden; pointer-events: none; }
-  .progress i { position: absolute; top: 0; height: 1px; width: 28%; background: var(--ink); left: -28%; opacity: 0; }
-  .stage.solving .progress i { opacity: 1; animation: sweep 1.1s cubic-bezier(.5,0,.5,1) infinite; }
-  @keyframes sweep { from { left: -28%; } to { left: 100%; } }
-  .offline { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none; }
-  .offline[hidden] { display: none; }
-
-  /* ------------------------------------------------------------ console */
-  .console { grid-area: console; display: grid; user-select: none; -webkit-user-select: none;
-             grid-template-columns: repeat(5, minmax(0, 1fr)) 220px 230px; }
-
-  .col { min-width: 0; padding: 18px 20px 16px; border-right: 1px solid var(--ink); transition: background .15s;
-         display: grid; column-gap: 12px;
-         grid-template-columns: 52px minmax(0, 1fr) auto;
-         grid-template-rows: 26px minmax(10px, 1fr) 34px 44px 14px minmax(10px, 1fr) auto;
-         grid-template-areas:
-           "lab  lab   regen"
-           ".    .     .    "
-           "num  word  word "
-           "trk  trk   trk  "
-           "ends ends  ends "
-           ".    .     .    "
-           "foot foot  foot "; }
-  .col.active { background: var(--paper); }
-  .col .lab { grid-area: lab; align-self: center; white-space: nowrap; }
-  .regen { grid-area: regen; justify-self: end; align-self: center; height: 22px; padding: 0 9px; border: 1px solid var(--ink);
-           font: 300 9.5px/1 var(--mono); letter-spacing: .06em; white-space: nowrap; transition: background .15s, color .15s; }
-  .regen:hover { background: var(--ink); color: #fff; }
-  .regen.flash { animation: flash .4s ease-out; }
-  @keyframes flash { from { background: var(--ink); color: #fff; } }
-  .regen .rv { display: none; }
-  .num { grid-area: num; width: 52px; height: 34px; border: 1px solid var(--ink); border-radius: 0; background: var(--paper);
-         text-align: center; padding: 0; font: 400 13px var(--mono); }
-  .num:focus { outline: none; box-shadow: inset 0 0 0 1px var(--ink); }
-  .word { grid-area: word; align-self: center; font-size: 13px; line-height: 1.3; color: #444; }
-  .track { grid-area: trk; position: relative; cursor: pointer; touch-action: pan-y; outline: none; }
-  .line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ink); }
-  .mid { position: absolute; left: 50%; top: -4px; width: 1px; height: 9px; background: var(--ink); }
-  .dot { position: absolute; top: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--ink);
-         transform: translate(-50%, -50%); transition: width .12s, height .12s, box-shadow .12s; }
-  .col.active .dot { width: 15px; height: 15px; box-shadow: 0 0 0 6px rgba(21,21,21,.08); }
-  .track:focus-visible .dot { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--ink); }
-  .ends { grid-area: ends; display: flex; justify-content: space-between; align-items: flex-start;
-          font: 400 9px/1 var(--mono); letter-spacing: .08em; color: var(--mute); }
-  .foot { grid-area: foot; display: flex; align-items: center; gap: 8px; color: var(--mute); font-size: 9.5px; }
-  .prev { color: var(--mute); font: 400 11px var(--mono); padding: 0 2px; }
-  .prev:hover { color: var(--ink); }
-  .prev[hidden] { display: none; }
-
-  .size { min-width: 0; padding: 18px 20px 16px; border-right: 1px solid var(--ink); display: flex; flex-direction: column; }
-  .size .h { display: flex; justify-content: space-between; align-items: center; height: 26px; }
-  .size .h button:hover { color: var(--ink); }
-  .size-now { display: none; }
-  .sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 22px; }
-  .sizes button { height: 32px; border: 1px solid var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .sizes button:hover { background: var(--paper); }
-  .sizes button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-  .size .f { margin-top: auto; display: flex; justify-content: space-between; align-items: center; }
-  .size .f .arrows { display: flex; gap: 4px; }
-  .size .f .arrows button { width: 24px; height: 22px; border: 1px solid var(--ink); font: 400 11px var(--mono); }
-  .size .f .arrows button:hover { background: var(--ink); color: #fff; }
-  .size .f .arrows button:disabled { opacity: .3; pointer-events: none; }
-
-  .buy { background: var(--ink); color: #fff; padding: 18px 20px 16px; display: flex; flex-direction: column;
-         align-items: flex-start; text-align: left; }
-  .buy .ar { display: inline-block; transition: transform .2s; }
-  .buy:hover .ar { transform: translateX(4px); }
-  .buy .lead { color: #9a9894; margin-top: 7px; }
-  .buy .price { margin-top: auto; font: 300 44px/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-
-  /* ------------------------------------------------------------ side sheet (size guide, order) */
-  .sheet { position: fixed; inset: 0; z-index: 20; }
-  .sheet[hidden] { display: none; }
-  .scrim { position: absolute; inset: 0; background: rgba(21,21,21,.18); }
-  .panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: var(--bg);
-           border-left: 1px solid var(--ink); display: flex; flex-direction: column; animation: slide .25s cubic-bezier(.3,.7,.2,1); }
-  @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
-  .ph { height: 50px; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; border-bottom: 1px solid var(--ink); }
-  .pb { flex: 1; overflow: auto; padding: 22px; }
-  .pb h2 { font: 300 40px/1 var(--sans); letter-spacing: -.025em; margin: 6px 0 18px; }
-  .guide { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .guide th { text-align: left; padding: 0 0 9px; border-bottom: 1px solid var(--ink); font-weight: 400; }
-  .guide td { padding: 0; border-bottom: 1px solid var(--hair); }
-  .guide td button { width: 100%; text-align: left; padding: 9px 0; }
-  .guide tr:hover td { background: var(--paper); }
-  .guide tr.sel td { background: var(--ink); color: #fff; }
-  .guide td:first-child button { padding-left: 8px; }
-  .cta { margin-top: 24px; width: 100%; height: 48px; text-align: left; background: var(--ink); color: #fff; display: grid;
-         grid-template-columns: 1fr auto; align-items: center; font-size: 13.5px; }
-  .cta span { padding: 0 18px; }
-  .cta span + span { border-left: 1px solid #555; font-family: var(--mono); font-size: 13px; }
-  .fine { margin-top: 12px; font-size: 12px; line-height: 1.6; color: var(--mute); }
-
-  /* ------------------------------------------------------------ laptop widths */
-  @media (max-width: 1360px) {
-    .app { grid-template-columns: 360px minmax(0, 1fr); }
-    .console { grid-template-columns: repeat(5, minmax(0, 1fr)) 200px 200px; }
-  }
-  @media (max-width: 1080px) {
-    .page { height: auto; min-height: 0; }
-    .app { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(460px, 64svh) auto; }
-    .console { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .col { grid-column: span 2; height: 250px; border-bottom: 1px solid var(--ink); }
-    .col:nth-child(3n), .size { border-right: 0; }
-    .size { grid-column: span 2; height: 250px; border-bottom: 1px solid var(--ink); }
-    .buy { grid-column: 1 / -1; min-height: 120px; display: grid; grid-template-columns: 1fr auto;
-           grid-template-rows: auto 1fr; column-gap: 20px; }
-    .buy .lead { grid-column: 1; }
-    .buy .price { grid-column: 2; grid-row: 1 / 3; align-self: end; }
-  }
-
-  /* ------------------------------------------------------------ phones */
-  /* shared compact pieces for phones (portrait and landscape): two-line
-     control rows, size as one line, order as a small black box in the corner */
-  @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
-    .nav1 { height: var(--nav); grid-template-columns: 1fr auto; padding: 0 16px; }
-    .wm { font-size: 19px; }
-    .links, .nav-r .acct { display: none; }
-    .stage .bl { left: 16px; bottom: 9px; }
-    .stage .br { right: 16px; bottom: 9px; }
-    .intro { border-right: 0; padding: 26px 16px 30px; overflow: visible; }
-    .lede { font-size: 16px; }
-
-    .console { grid-template-columns: minmax(0, 1fr) auto; }
-    .col { grid-column: 1 / -1; height: auto; min-height: 0; padding: 7px 16px 6px; border-right: 0;
-           border-bottom: 1px solid var(--hair); column-gap: 12px; row-gap: 3px; align-content: center;
-           grid-template-columns: 58px minmax(0, 1fr) auto;
-           grid-template-rows: 18px 22px;
-           grid-template-areas: "lab word regen" "num trk trk"; }
-    .col:nth-child(3n) { border-right: 0; }
-    .col .lab { font-size: 9.5px; }
-    .col .num { align-self: center; width: 44px; height: 22px; font-size: 11.5px; }
-    .col .word { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .col .track { margin: -3px 0 -6px; }          /* a taller touch area than it looks */
-    .col .ends, .col .foot { display: none; }
-    .regen { height: 18px; padding: 0 8px; font-size: 9px; align-self: start; }
-    .regen .rv { display: inline; }
-
-    .size { grid-column: 1; height: var(--bottom); padding: 0 12px 0 16px; border-right: 0; border-bottom: 0;
-            justify-content: center; }
-    .size .h { height: 100%; }
-    .size .h > span.mono, .size .sizes, .size .f, #guide-btn { display: none; }
-    .size-now { display: inline; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .size-now u { font: 300 9px var(--mono); letter-spacing: .06em; text-decoration: none; border: 1px solid var(--ink);
-                  padding: 3px 8px; margin-left: 10px; vertical-align: 1px; }
-
-    .buy { grid-column: 2; position: static; height: var(--bottom); min-height: 0; padding: 0 16px;
-           display: flex; flex-direction: row; align-items: center; gap: 14px; }
-    .buy .lead { display: none; }
-    .buy .price { margin: 0; font: 400 15px/1 var(--sans); letter-spacing: 0; align-self: center; }
-  }
-
-  /* portrait phones: everything above the fold, description below */
-  @media (max-width: 760px) {
-    :root { --nav: 44px; --seedbar: 34px; --row: 54px; --bottom: 48px; }
-    .page { height: auto; min-height: 0; }
-    .seeds { height: var(--seedbar); justify-content: flex-start; gap: 22px; padding: 0 16px; overflow-x: auto; white-space: nowrap; }
-    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
-           grid-template-areas: "stage" "console" "intro"; }
-    .stage { height: calc(100svh - var(--nav) - var(--seedbar) - 5 * var(--row) - var(--bottom) - 3px); min-height: 150px; }
-    .col { height: var(--row); }
-    .console { border-bottom: 1px solid var(--ink); }
-  }
-
-  /* landscape phones: ring on the left, the controls in a column on the right */
-  @media (max-height: 500px) and (orientation: landscape) {
-    :root { --nav: 38px; --bottom: 44px; }
-    .page { height: auto; min-height: 0; }
-    .seeds { display: none; }
-    .app { grid-template-columns: minmax(0, 1fr) minmax(330px, 46%);
-           grid-template-rows: calc(100svh - var(--nav) - 1px) auto;
-           grid-template-areas: "stage console" "intro intro"; }
-    .stage { height: auto; border-bottom: 1px solid var(--ink); }
-    .console { grid-template-rows: repeat(5, minmax(0, 1fr)) var(--bottom); border-left: 1px solid var(--ink);
-               border-bottom: 1px solid var(--ink); }
-    .col { padding-top: 4px; padding-bottom: 4px; }
-    .col:nth-child(5) { border-bottom-color: var(--ink); }
-    .intro { padding-left: 22px; padding-right: 22px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  html, body { margin: 0; height: 100%; background: #fff; font: 12px/1.3 system-ui, sans-serif; color: #222; }
+  #app { display: flex; height: 100%; }
+  #panel { width: 280px; padding: 16px; box-sizing: border-box; border-right: 1px solid #eee; }
+  #view { flex: 1; position: relative; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #status { position: absolute; left: 12px; bottom: 10px; color: #999; white-space: pre; font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }
+  .row { display: grid; grid-template-columns: 56px 1fr 28px 28px; gap: 6px; align-items: center; margin: 10px 0; }
+  .row input { width: 100%; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row button { padding: 2px 0; cursor: pointer; }
+  #designs { display: flex; gap: 0; margin: 0 0 14px; }
+  #designs button { flex: 1; padding: 6px 0; cursor: pointer; border: 1px solid #ccc; background: #fff;
+                    font: inherit; letter-spacing: .04em; }
+  #designs button + button { border-left: 0; }
+  #designs button.on { background: #222; color: #fff; border-color: #222; }
+  #designs button:disabled { color: #bbb; cursor: not-allowed; }
+  @media (max-width: 700px) {
+    #app { flex-direction: column-reverse; }
+    #panel { width: 100%; border-right: 0; border-top: 1px solid #eee; }
   }
 </style>
 <script type="importmap">
@@ -267,60 +34,9 @@
 </script>
 </head>
 <body>
-<div class="page">
-  <header class="nav1">
-    <a class="wm" href="/">brand.</a>
-    <nav class="links mono" aria-label="Main"><a href="#">Shop</a><a href="#">About</a><a href="#">Process</a></nav>
-    <div class="nav-r mono"><a class="acct" href="#">Account</a><a href="#">Cart (<span id="cart-n">0</span>)</a></div>
-  </header>
-
-  <nav class="seeds mono" aria-label="Seeds">
-    <a href="#" aria-current="page">01 Rock</a>
-    <span class="soon">02 —</span><span class="soon">03 —</span><span class="soon">04 —</span><span class="soon">05 —</span>
-  </nav>
-
-  <main class="app">
-    <section class="intro" aria-label="About this ring">
-      <p class="lede">Rock — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.</p>
-      <dl class="spec">
-        <dt class="mono mute">Specimen</dt><dd class="code" id="s-code">—</dd>
-        <dt class="mono mute">Material</dt><dd>925 sterling silver</dd>
-        <dt class="mono mute">Weight</dt><dd id="s-weight">—</dd>
-        <dt class="mono mute">Min. wall</dt><dd id="s-wall">—</dd>
-        <dt class="mono mute">Band width</dt><dd id="s-width">—</dd>
-      </dl>
-      <button class="studio mono" id="studio-stl" hidden>Download STL</button>
-    </section>
-
-    <section class="stage" id="stage" aria-label="Ring preview">
-      <div class="progress"><i></i></div>
-      <div class="offline mono mute" id="offline" hidden>The ring engine is offline.<br>Please try again in a moment.</div>
-      <div class="tag bl mono mute">Drag to rotate</div>
-      <div class="tag br mono" id="status" role="status"><i class="sqr"></i><span>Live</span></div>
-    </section>
-
-    <section class="console" id="console" aria-label="Shape your ring">
-      <div class="size" id="size">
-        <div class="h"><span class="mono">Size · US</span><button class="size-now" id="size-now"></button><button class="mono mute" id="guide-btn">Guide</button></div>
-        <div class="sizes" id="sizes" role="group" aria-label="Ring size"></div>
-        <div class="f"><span class="mono mute" id="dia">Ø — mm</span>
-          <span class="arrows"><button id="sz-prev" aria-label="Smaller sizes">‹</button><button id="sz-next" aria-label="Larger sizes">›</button></span></div>
-      </div>
-      <button class="buy" id="buy">
-        <span class="mono">Order <span class="ar">→</span></span>
-        <span class="mono lead" id="lead"></span>
-        <span class="price" id="price">—</span>
-      </button>
-    </section>
-  </main>
-</div>
-
-<div class="sheet" id="sheet" hidden>
-  <div class="scrim" data-close></div>
-  <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-    <div class="ph"><span class="mono" id="sheet-title"></span><button class="mono" data-close>Close ✕</button></div>
-    <div class="pb" id="sheet-body"></div>
-  </aside>
+<div id="app">
+  <div id="panel"><div id="designs"></div><div id="sliders">loading…</div><button id="export">Download STL</button></div>
+  <div id="view"><div id="status">connecting…</div></div>
 </div>
 
 <script type="module">
@@ -328,114 +44,51 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-// ======================================================================
-// settings
-// ======================================================================
 // Same server that serves this page. If the page is ever hosted elsewhere
 // (e.g. Cloudflare Pages), put the tunnel URL here instead.
 const API = '';
 
-const CONFIG = {
-  // placeholder pricing: base + silver weight, rounded. Replace with your own.
-  price: { base: 160, perGram: 9.5, round: 5, symbol: '$' },
-  leadTime: 'Ships in 3 weeks',
-  // your checkout page. The ring config is appended as ?ring=<specimen code>.
-  // Empty = the order sheet says checkout isn't connected yet.
-  checkoutUrl: '',
-};
+// ---------------------------------------------------------------- viewer
+const view = document.getElementById('view');
+const statusEl = document.getElementById('status');
 
-// Text shown under each control. Mirrors map_controls() in rock_ring.py so the
-// readout updates instantly while dragging - keep the numbers in sync.
-const REF_ID = 11.63 + 0.8128 * 8.5;
-const META = {
-  form:   { label: 'Form',   ends: ['calm', 'bold'],
-            word: t => ['Quiet', 'Soft', 'Studio', 'Bold', 'Raw'][Math.min(4, Math.floor(t * 5))] + ' relief' },
-  cuts:   { label: 'Cuts',   ends: ['few', 'many'],
-            word: t => Math.round(5 + 15 * t) + '\u00a0chisel\u00a0cuts' },
-  flow:   { label: 'Flow',   ends: ['still', 'drift'],
-            word: (t, k) => 'Sway ' + ((0.15 + 0.75 * t) * k).toFixed(1) + '\u00a0mm' },
-  mass:   { label: 'Mass',   ends: ['fine', 'heavy'],
-            word: (t, k, kt) => 'Wall ' + ((2.9 + 0.8 * t) * kt).toFixed(1) + '\u00a0mm' },
-  shards: { label: 'Shards', ends: ['clean', 'shattered'],
-            word: t => Math.round(35 + 35 * t) + '%\u00a0chipped' },
-};
-
-const $ = id => document.getElementById(id);
-const pad = n => String(n).padStart(2, '0');
-const innerDia = s => 11.63 + 0.8128 * s;
-const fmtSize = s => String(Math.round(s * 100) / 100);
-
-// ======================================================================
-// state  (also kept in the URL hash, so a ring can be shared or reloaded)
-// ======================================================================
-let CONTROLS = Object.keys(META);
-let RS = { min: 3, max: 16, step: 0.25, default: 8.5 };
-const values = {};
-let lastInfo = null;
-
-function resetValues() {
-  for (const k of CONTROLS) { values[k] = 50; values[k + '_seed'] = 0; }
-  values.ring_size = RS.default;
-}
-function code() {   // e.g. 23-59-84-17-51/0.3.0.0.0
-  return CONTROLS.map(k => values[k]).join('-') + '/' + CONTROLS.map(k => values[k + '_seed']).join('.');
-}
-function readHash() {
-  const m = /^#r=([\d-]+)\/([\d.]+)(?:\/([\d.]+))?$/.exec(location.hash);
-  if (!m) return;
-  const v = m[1].split('-').map(Number), s = m[2].split('.').map(Number);
-  CONTROLS.forEach((k, i) => {
-    if (Number.isFinite(v[i])) values[k] = Math.max(0, Math.min(100, Math.round(v[i])));
-    if (Number.isFinite(s[i])) values[k + '_seed'] = Math.max(0, Math.min(99999, Math.round(s[i])));
-  });
-  const z = Number(m[3]);
-  if (Number.isFinite(z) && z >= RS.min && z <= RS.max) values.ring_size = Math.round(z / RS.step) * RS.step;
-}
-let hashTimer = 0;
-function writeHash() {
-  clearTimeout(hashTimer);
-  hashTimer = setTimeout(() => history.replaceState(null, '', '#r=' + code() + '/' + fmtSize(values.ring_size)), 250);
-}
-
-// ======================================================================
-// viewer
-// ======================================================================
-const stage = $('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setClearColor(0x000000, 0);           // the CSS plate colour shows through
 renderer.toneMapping = THREE.NeutralToneMapping;
-stage.prepend(renderer.domElement);
+view.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+// reflections come from a studio-like environment; the background stays white
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 1000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.enablePan = false;
-controls.autoRotate = true;                    // slow turn until the visitor grabs it
-controls.autoRotateSpeed = 0.7;
-controls.addEventListener('start', () => { controls.autoRotate = false; });
 
 const silver = new THREE.MeshPhysicalMaterial({
-  color: 0xf2f0eb, metalness: 1.0, roughness: 0.22, clearcoat: 0.3, clearcoatRoughness: 0.15,
+  color: 0xf2f0eb, metalness: 1.0, roughness: 0.22,
+  clearcoat: 0.3, clearcoatRoughness: 0.15,
 });
-// the script builds the ring in the XZ plane, finger along Y, heavy top at +Z
+
+// the script builds the ring in the XZ plane, finger along Y, heavy top at +Z;
+// turn it so the top points up
 const holder = new THREE.Group();
 holder.rotation.x = -Math.PI / 2;
 scene.add(holder);
+
 const geom = new THREE.BufferGeometry();
 holder.add(new THREE.Mesh(geom, silver));
 let gridKey = '', framed = false;
 
 function setMesh(buf) {
   const head = new Int32Array(buf, 0, 3);
+  if (head[0] === -2) return setIndexed(buf, head[1], head[2]);
   const nt = head[0], M = head[1], flip = head[2];
   const pos = new Float32Array(buf, 12, nt * M * 3);
   const key = nt + 'x' + M + 'x' + flip;
-  if (key !== gridKey) {                        // faces only change with the grid size
+  if (key !== gridKey) {                       // faces only change with the grid size
     const idx = new Uint32Array(nt * M * 6);
     let o = 0;
     for (let i = 0; i < nt; i++) {
@@ -451,342 +104,189 @@ function setMesh(buf) {
     gridKey = key;
   }
   geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geom.deleteAttribute('normal');              // vertex count can change with the sliders
+  geom.computeVertexNormals();
+  geom.computeBoundingSphere();
+  if (!framed) {                               // frame once, then leave the camera alone
+    const r = geom.boundingSphere.radius;
+    camera.position.set(r * 2.6, r * 1.7, r * 3.9);
+    controls.update();
+    framed = true;
+  }
+}
+
+// indexed quad mesh (desert): int32 -2, nv, nq, float32 xyz * nv, uint32 quad * nq
+function setIndexed(buf, nv, nq) {
+  const pos = new Float32Array(buf, 12, nv * 3);
+  const quads = new Uint32Array(buf, 12 + nv * 12, nq * 4);
+  const idx = new Uint32Array(nq * 6);
+  for (let i = 0, o = 0; i < nq; i++, o += 6) {
+    const a = quads[4 * i], b = quads[4 * i + 1], c = quads[4 * i + 2], d = quads[4 * i + 3];
+    idx[o] = a; idx[o + 1] = b; idx[o + 2] = c; idx[o + 3] = a; idx[o + 4] = c; idx[o + 5] = d;
+  }
+  gridKey = '';                                // the next grid mesh rebuilds its faces
+  geom.setIndex(new THREE.BufferAttribute(idx, 1));
+  geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geom.deleteAttribute('normal');
   geom.computeVertexNormals();
   geom.computeBoundingSphere();
-  if (!framed) { frame(); framed = true; }
-}
-
-function frame() {                              // once; after that the camera is the visitor's
-  const r = geom.boundingSphere.radius;
-  const small = stage.clientWidth < 760 || stage.clientHeight < 420;   // phone plates are small
-  const dist = r * (small ? 5.2 : 5.9) * Math.max(1, 0.9 / camera.aspect);   // portrait plates step back
-  camera.position.set(2.6, 1.7, 3.9).normalize().multiplyScalar(dist);
-  controls.minDistance = r * 2.6;
-  controls.maxDistance = r * 9;
-  controls.update();
+  if (!framed) {
+    const r = geom.boundingSphere.radius;
+    camera.position.set(r * 2.6, r * 1.7, r * 3.9);
+    controls.update();
+    framed = true;
+  }
 }
 
 function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight;
+  const w = view.clientWidth, h = view.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-new ResizeObserver(resize).observe(stage);
+addEventListener('resize', resize);
 resize();
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 
-// ======================================================================
-// controls
-// ======================================================================
-const ui = {};
+// ---------------------------------------------------------------- controls
+let values = {};
+let design = 'rock';
+const saved = {};                              // slider values per design, kept when flipping
 
-function buildControls() {
-  const host = $('console'), before = $('size');
-  CONTROLS.forEach((k, i) => {
-    const m = META[k] || { label: k[0].toUpperCase() + k.slice(1), ends: ['0', '100'], word: () => '' };
-    const col = document.createElement('div');
-    col.className = 'col';
-    col.innerHTML = `
-      <span class="lab mono">${pad(i + 1)} ${m.label}</span>
-      <button class="regen" aria-label="New ${m.label.toLowerCase()} variation">regenerate<span class="rv"></span></button>
-      <input class="num" inputmode="numeric" maxlength="3" aria-label="${m.label}, 0 to 100">
-      <span class="word"></span>
-      <div class="track" role="slider" tabindex="0" aria-label="${m.label}" aria-valuemin="0" aria-valuemax="100">
-        <div class="line"><span class="mid"></span><i class="dot"></i></div></div>
-      <div class="ends"><span>${m.ends[0]}</span><span>${m.ends[1]}</span></div>
-      <div class="foot mono"><button class="prev" aria-label="Previous ${m.label.toLowerCase()} variation" hidden>‹</button><span class="var"></span></div>`;
-    host.insertBefore(col, before);
-    const el = {
-      col, m, num: col.querySelector('.num'), word: col.querySelector('.word'), track: col.querySelector('.track'),
-      line: col.querySelector('.line'), dot: col.querySelector('.dot'), regen: col.querySelector('.regen'),
-      rv: col.querySelector('.rv'), prev: col.querySelector('.prev'), vr: col.querySelector('.var'),
-    };
-    ui[k] = el;
-    bindTrack(k, el);
-    bindNumber(k, el);
-    el.regen.onclick = () => { values[k + '_seed'] += 1; flash(el); changed(k); };
-    el.prev.onclick = () => { if (values[k + '_seed'] > 0) { values[k + '_seed'] -= 1; flash(el); changed(k); } };
-  });
-}
-
-function flash(el) { el.regen.classList.remove('flash'); void el.regen.offsetWidth; el.regen.classList.add('flash'); }
-
-function setValue(k, v) {
-  v = Math.max(0, Math.min(100, Math.round(v)));
-  if (v === values[k]) return;
-  values[k] = v;
-  changed(k);
-}
-function changed(k) {
-  paint(k);
-  if (k === 'ring_size') for (const c of CONTROLS) paint(c);   // readouts scale with size
-  paintSpec();
-  writeHash();
-  requestSolve();
-}
-
-function paint(k) {
-  if (k === 'ring_size') return paintSize();
-  const el = ui[k]; if (!el) return;
-  const v = values[k], s = values[k + '_seed'];
-  const kk = innerDia(values.ring_size) / REF_ID, kt = 1 + 0.6 * (kk - 1);
-  el.dot.style.left = v + '%';
-  if (document.activeElement !== el.num) el.num.value = v;
-  el.word.textContent = el.m.word(v / 100, kk, kt);
-  el.track.setAttribute('aria-valuenow', v);
-  el.track.setAttribute('aria-valuetext', v + ', ' + el.word.textContent);
-  el.vr.textContent = 'var ' + pad(s);
-  el.rv.textContent = s ? ' · ' + pad(s) : '';
-  el.prev.hidden = s === 0;
-}
-
-// drag anywhere on the track; on touch, wait for a sideways move so a
-// vertical swipe still scrolls the page
-function bindTrack(k, el) {
-  let id = null, x0 = 0, pending = false;
-  const fromX = x => {
-    const r = el.line.getBoundingClientRect();
-    let v = Math.round((x - r.left) / r.width * 100);
-    if (Math.abs(v - 50) <= 1) v = 50;          // soft detent at the studio value
-    setValue(k, v);
-  };
-  el.track.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
-    id = e.pointerId; x0 = e.clientX; pending = e.pointerType === 'touch';
-    el.track.setPointerCapture(id);
-    el.col.classList.add('active');
-    if (!pending) fromX(e.clientX);
-  });
-  el.track.addEventListener('pointermove', e => {
-    if (e.pointerId !== id) return;
-    if (pending) { if (Math.abs(e.clientX - x0) < 6) return; pending = false; }
-    fromX(e.clientX);
-  });
-  const end = e => {
-    if (e.pointerId !== id) return;
-    if (e.type === 'pointerup' && pending) fromX(e.clientX);   // a tap jumps there
-    id = null; el.col.classList.remove('active');
-  };
-  el.track.addEventListener('pointerup', end);
-  el.track.addEventListener('pointercancel', end);
-  el.track.addEventListener('keydown', e => {
-    const big = e.shiftKey ? 10 : 1, v = values[k];
-    const map = { ArrowRight: v + big, ArrowUp: v + big, ArrowLeft: v - big, ArrowDown: v - big,
-                  PageUp: v + 10, PageDown: v - 10, Home: 0, End: 100 };
-    if (e.key in map) { e.preventDefault(); setValue(k, map[e.key]); }
-  });
-  el.track.addEventListener('focus', () => el.col.classList.add('active'));
-  el.track.addEventListener('blur', () => el.col.classList.remove('active'));
-}
-
-function bindNumber(k, el) {
-  const commit = () => {
-    const v = parseInt(el.num.value, 10);
-    if (Number.isFinite(v)) setValue(k, v);
-    el.num.value = values[k];
-  };
-  el.num.addEventListener('focus', () => { el.col.classList.add('active'); el.num.select(); });
-  el.num.addEventListener('blur', () => { el.col.classList.remove('active'); commit(); });
-  el.num.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { commit(); el.num.blur(); }
-    else if (e.key === 'Escape') { el.num.value = values[k]; el.num.blur(); }
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault(); setValue(k, values[k] + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1)); el.num.value = values[k];
-    }
-  });
-}
-
-// ---------------------------------------------------------------- size
-let winStart = 8;            // first of the six half sizes shown
-function paintSize(keepWindow) {
-  const s = values.ring_size;
-  if (!keepWindow && (s < winStart || s > winStart + 2.5)) winStart = s - 0.5;
-  winStart = Math.max(RS.min, Math.min(RS.max - 2.5, Math.floor(winStart * 2) / 2));
-  const box = $('sizes');
-  box.textContent = '';
-  for (let i = 0; i < 6; i++) {
-    const v = winStart + i * 0.5;
+async function buildPanel() {
+  const spec = await (await fetch(API + '/params?design=' + design)).json();
+  design = spec.design;
+  values = saved[design] || {};
+  saved[design] = values;
+  // design switch
+  const dbox = document.getElementById('designs');
+  dbox.textContent = '';
+  for (const d of spec.designs || []) {
     const b = document.createElement('button');
-    b.textContent = fmtSize(v);
-    b.setAttribute('aria-pressed', Math.abs(v - s) < 1e-9);
-    b.onclick = () => setSize(v);
-    box.appendChild(b);
+    b.textContent = d.label;
+    b.className = d.name === design ? 'on' : '';
+    b.disabled = !d.available;
+    if (!d.available) b.title = d.error || 'not available on this server';
+    b.onclick = () => { if (d.name !== design) { design = d.name; buildPanel().then(requestSolve); } };
+    dbox.appendChild(b);
   }
-  const quarter = Math.abs(s * 2 - Math.round(s * 2)) > 1e-9;
-  $('dia').textContent = (quarter ? 'US ' + fmtSize(s) + ' · ' : '') + 'Ø ' + innerDia(s).toFixed(2) + ' mm';
-  $('size-now').innerHTML = `US ${fmtSize(s)} &nbsp;·&nbsp; Ø ${innerDia(s).toFixed(2)} mm<u>size</u>`;
-  $('sz-prev').disabled = winStart <= RS.min;
-  $('sz-next').disabled = winStart >= RS.max - 2.5;
-}
-function setSize(v) {
-  v = Math.max(RS.min, Math.min(RS.max, Math.round(v / RS.step) * RS.step));
-  if (v === values.ring_size) return;
-  values.ring_size = v;
-  changed('ring_size');
-}
-// page the six boxes without changing the chosen size
-$('sz-prev').onclick = () => { winStart -= 1.5; paintSize(true); };
-$('sz-next').onclick = () => { winStart += 1.5; paintSize(true); };
+  const box = document.getElementById('sliders');
+  box.textContent = '';
+  for (const name of spec.controls) {
+    const c = { name, label: name[0].toUpperCase() + name.slice(1), default: 50 };
+    const seedName = c.name + '_seed';
+    if (!(c.name in values)) values[c.name] = c.default;
+    if (!(seedName in values)) values[seedName] = 0;
 
-// ---------------------------------------------------------------- specs + price
-function priceFor(info) {
-  const g = info && info.weight_g && info.weight_g.silver925;
-  if (!g) return null;
-  const p = CONFIG.price;
-  return Math.round((p.base + p.perGram * g) / p.round) * p.round;
-}
-function paintSpec() {
-  const [a, b] = code().split('/');
-  $('s-code').innerHTML = `<span><span class="n">${a}</span><wbr><span class="n">/${b}</span></span>`;
-  const i = lastInfo;
-  $('s-weight').textContent = i ? i.weight_g.silver925.toFixed(2) + ' g' : '—';
-  $('s-wall').textContent = i ? i.min_wall_mm.toFixed(2) + ' mm' : '—';
-  $('s-width').textContent = i && i.band_width_mm ? i.band_width_mm[0].toFixed(1) + '–' + i.band_width_mm[1].toFixed(1) + ' mm' : '—';
-  const p = priceFor(i);
-  $('price').textContent = p ? CONFIG.price.symbol + p : '—';
-  $('lead').textContent = CONFIG.leadTime;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const label = document.createElement('label');
+    label.textContent = c.label;
+    const inp = document.createElement('input');
+    inp.type = 'range'; inp.min = 0; inp.max = 100; inp.step = 1; inp.value = values[c.name];
+    const out = document.createElement('output');
+    out.textContent = values[c.name];
+    inp.oninput = () => { values[c.name] = Number(inp.value); out.textContent = inp.value; requestSolve(); };
+    const roll = document.createElement('button');
+    roll.textContent = '↻';
+    roll.title = 'New variation (seed ' + values[seedName] + ')';
+    roll.onclick = () => {
+      values[seedName] += 1;
+      roll.title = 'New variation (seed ' + values[seedName] + ')';
+      requestSolve();
+    };
+    row.append(label, inp, out, roll);
+    box.appendChild(row);
+  }
+
+  // ring size (US): its own selector, not a 0-100 slider. Changing it
+  // rescales the whole ring (walls, widths, rock features) on the server.
+  const rs = spec.ring_size || { name: 'ring_size', label: 'Size (US)', default: 8.5, min: 3, max: 16, step: 0.25 };
+  if (!(rs.name in values)) values[rs.name] = rs.default;
+  const row = document.createElement('div');
+  row.className = 'row';
+  const label = document.createElement('label');
+  label.textContent = rs.label;
+  const sel = document.createElement('select');
+  sel.style.gridColumn = '2 / span 3';
+  for (let v = rs.min; v <= rs.max + 1e-9; v += rs.step) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = (Math.round(v * 100) / 100).toString();
+    if (Math.abs(v - values[rs.name]) < 1e-9) o.selected = true;
+    sel.appendChild(o);
+  }
+  sel.onchange = () => { values[rs.name] = Number(sel.value); requestSolve(); };
+  row.append(label, sel);
+  box.appendChild(row);
 }
 
-// ======================================================================
-// solving: one request in flight; moves during a solve only mark it dirty
-// ======================================================================
+// ---------------------------------------------------------------- solving
+// one request in flight at a time; while it runs, slider moves only mark the
+// state dirty, and the newest values go out as soon as the answer comes back
 const client = Math.random().toString(36).slice(2);
 let busy = false, dirty = false;
-function requestSolve() { dirty = true; if (!busy) solve(); }
+
+function requestSolve() {
+  dirty = true;
+  if (!busy) solve();
+}
 
 async function solve() {
-  busy = true; dirty = false;
-  stage.classList.add('solving');
-  $('status').lastChild.textContent = 'Solving';
+  busy = true;
+  dirty = false;
   const t0 = performance.now();
+  statusEl.textContent = 'solving…';
   try {
     const res = await fetch(API + '/generate', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client, params: values }),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client, design, params: values }),
     });
     if (res.status === 200) {
       setMesh(await res.arrayBuffer());
-      lastInfo = JSON.parse(decodeURIComponent(res.headers.get('X-Info') || '{}'));
-      $('offline').hidden = true;
-      $('status').title = (lastInfo.cached ? 'cached' : 'solved in ' + lastInfo.ms + ' ms') +
-                          ', round trip ' + Math.round(performance.now() - t0) + ' ms';
-      paintSpec();
+      const total = Math.round(performance.now() - t0);
+      const info = JSON.parse(decodeURIComponent(res.headers.get('X-Info') || '{}'));
+      statusEl.textContent =
+        'US ' + info.ring_size + ' | min wall ' + info.min_wall_mm + ' mm | ' +
+        (info.weight_g ? info.weight_g.silver925 : '?') + ' g silver\n' +
+        (info.cached ? 'cached' : 'solve ' + info.ms + ' ms') + ', round trip ' + total + ' ms';
     } else if (res.status !== 204) {
-      console.warn('server error', res.status, await res.text());
+      statusEl.textContent = 'server error ' + res.status + ': ' + await res.text();
     }
   } catch (e) {
-    $('offline').hidden = false;
+    statusEl.textContent = 'cannot reach the ring server (is server.py running?)';
   }
   busy = false;
-  if (dirty) return solve();
-  stage.classList.remove('solving');
-  $('status').lastChild.textContent = 'Live';
+  if (dirty) solve();
 }
 
-// ======================================================================
-// sheets: size guide and order summary
-// ======================================================================
-const sheet = $('sheet');
-let lastFocus = null;
-function openSheet(title, html, after) {
-  lastFocus = document.activeElement;
-  $('sheet-title').textContent = title;
-  $('sheet-body').innerHTML = html;
-  sheet.hidden = false;
-  after && after($('sheet-body'));
-  sheet.querySelector('.ph button').focus();
-}
-function closeSheet() { sheet.hidden = true; lastFocus && lastFocus.focus(); }
-sheet.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
-
-$('size-now').onclick = () => $('guide-btn').click();
-$('guide-btn').onclick = () => {
-  let rows = '';
-  for (let s = RS.min; s <= RS.max + 1e-9; s += RS.step) {
-    const d = innerDia(s);
-    rows += `<tr class="${Math.abs(s - values.ring_size) < 1e-9 ? 'sel' : ''}"><td><button data-s="${s}">${fmtSize(s)}</button></td>` +
-            `<td><button data-s="${s}">${d.toFixed(2)}</button></td><td><button data-s="${s}">${(Math.PI * d).toFixed(1)}</button></td></tr>`;
-  }
-  openSheet('Size guide', `
-    <p class="fine" style="margin:0 0 18px">Measure the inside of a ring that fits, or wrap a strip of paper around your finger for the circumference. Between two sizes, choose the larger.</p>
-    <table class="guide"><thead><tr><th class="mono">US</th><th class="mono">Ø mm</th><th class="mono">Circ. mm</th></tr></thead><tbody>${rows}</tbody></table>`,
-    body => {
-      body.querySelector('tr.sel')?.scrollIntoView({ block: 'center' });
-      body.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { setSize(Number(b.dataset.s)); closeSheet(); } });
-    });
-};
-
-$('buy').onclick = () => {
-  const i = lastInfo, p = priceFor(i);
-  const row = (a, b) => `<dt class="mono mute">${a}</dt><dd>${b}</dd>`;
-  openSheet('Your ring', `
-    <span class="mono mute">Seed no. 01 / 05</span>
-    <h2>Rock</h2>
-    <dl class="spec" style="margin:0;padding:0">
-      ${row('Specimen', `<span style="font:400 11.5px var(--mono)">${code()}</span>`)}
-      ${row('Size', 'US ' + fmtSize(values.ring_size) + ' · Ø ' + innerDia(values.ring_size).toFixed(2) + ' mm')}
-      ${row('Material', '925 sterling silver')}
-      ${row('Weight', i ? i.weight_g.silver925.toFixed(2) + ' g' : '—')}
-    </dl>
-    <button class="cta" id="checkout"><span>Continue to checkout</span><span>${p ? CONFIG.price.symbol + ' ' + p : '—'}</span></button>
-    <p class="fine">Made to order: printed, cast in silver and finished by hand. ${CONFIG.leadTime}.</p>
-    <p class="fine" id="co-note" hidden>Checkout isn't connected yet.</p>`,
-    body => {
-      body.querySelector('#checkout').onclick = () => {
-        if (!CONFIG.checkoutUrl) { body.querySelector('#co-note').hidden = false; return; }
-        const u = new URL(CONFIG.checkoutUrl, location.href);
-        u.searchParams.set('ring', code() + '/' + fmtSize(values.ring_size));
-        location.href = u;
-      };
-    });
-};
-
-// ---------------------------------------------------------------- studio: STL download
-// open the page with ?studio=<EXPORT_KEY> (or just ?studio on your own computer)
-const studioKey = new URLSearchParams(location.search).get('studio');
-if (studioKey !== null) {
-  const b = $('studio-stl');
-  b.hidden = false;
-  b.onclick = async () => {
-    b.disabled = true; b.textContent = 'Building STL…';
-    try {
-      const res = await fetch(API + '/export', { method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Export-Key': studioKey },
-        body: JSON.stringify({ params: values }) });
-      if (res.status === 403) throw new Error('wrong studio key - open the page with ?studio=<your key>');
-      if (!res.ok) throw new Error('server error ' + res.status);
-      const cd = res.headers.get('Content-Disposition') || '';
-      const name = (cd.match(/filename="([^"]+)"/) || [, 'ring.stl'])[1];
-      const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: name });
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } catch (e) { alert('Export failed: ' + e.message); }
-    b.disabled = false; b.textContent = 'Download STL';
-  };
-}
-
-// ======================================================================
-// start
-// ======================================================================
-async function start() {
+// ---------------------------------------------------------------- export
+const exportBtn = document.getElementById('export');
+exportBtn.onclick = async () => {
+  exportBtn.disabled = true;
+  exportBtn.textContent = 'building STL…';
   try {
-    const spec = await (await fetch(API + '/params')).json();
-    if (Array.isArray(spec.controls) && spec.controls.length) CONTROLS = spec.controls;
-    if (spec.ring_size) RS = Object.assign(RS, spec.ring_size);
-  } catch (e) { /* fall back to the built-in list; solve() will show offline */ }
-  resetValues();
-  readHash();
-  buildControls();
-  for (const k of CONTROLS) paint(k);
-  paintSize();
-  paintSpec();
-  solve();
-}
-start();
+    const res = await fetch(API + '/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ design, params: values }),
+    });
+    if (!res.ok) throw new Error('server error ' + res.status);
+    const cd = res.headers.get('Content-Disposition') || '';
+    const name = (cd.match(/filename="([^"]+)"/) || [, design + '_ring.stl'])[1];
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {
+    alert('Export failed: ' + e.message);
+  }
+  exportBtn.disabled = false;
+  exportBtn.textContent = 'Download STL';
+};
+
+buildPanel().then(solve).catch(() => { statusEl.textContent = 'cannot reach the ring server (is server.py running?)'; });
 </script>
 </body>
 </html>
