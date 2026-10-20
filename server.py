@@ -11,9 +11,15 @@ Run:      python server.py      (or:  pypy server.py  - same file, faster)
           The Cloudflare Tunnel points at this same address.
 
 Rock: standard library only, CPython or PyPy.
-Desert: needs numpy (pip install numpy). If the interpreter running the
-server has no numpy (PyPy often doesn't), Desert reports that on the page
+Desert: needs numpy. When the server runs on PyPy (no numpy there), Desert
+runs in a helper process on regular Python instead (design_worker.py, started
+automatically; the server needs "python3" with numpy: apt install python3-numpy).
+Rock stays on PyPy and stays fast. If neither works, the Desert tab turns grey
 and Rock keeps working.
+
+STL export lock: when the environment variable EXPORT_KEY is set, /export
+needs the header X-Export-Key with the same value (the page sends it when
+opened with ?studio=<key>). Unset = open (fine on your own computer).
 
 Endpoints
   GET  /           index.html
@@ -34,9 +40,11 @@ Endpoints
 """
 
 import array
+import hmac
 import json
 import os
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -48,16 +56,98 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rock_ring  # noqa: E402
 
+class WorkerDesign(object):
+    """A design whose script needs numpy, run by regular Python in a helper
+    process (design_worker.py) while this server stays on PyPy. It offers the
+    same names the server uses from a ring module (CONTROLS, SEEDS, RING_SIZE,
+    VERSION, map_controls) plus build(), which returns the finished bytes."""
+
+    def __init__(self, module, python):
+        self.module, self.python = module, python
+        self.lock = threading.Lock()
+        self.proc, spec = self._spawn()
+        self.CONTROLS = tuple(spec["controls"])
+        self.SEEDS = tuple(spec["seeds"])
+        self.RING_SIZE = spec["ring_size"]
+        self.VERSION = spec["version"]
+
+    def _spawn(self):
+        p = subprocess.Popen([self.python, "-u", os.path.join(HERE, "design_worker.py"), self.module],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=HERE)
+        head, _ = self._read(p)
+        if not head.get("ok"):
+            p.kill()
+            raise RuntimeError(head.get("error") or "helper failed to start")
+        return p, head["spec"]
+
+    @staticmethod
+    def _read(p):
+        line = p.stdout.readline()
+        if not line:
+            raise RuntimeError("design helper stopped")
+        head = json.loads(line)
+        n = int(head.get("len") or 0)
+        body = p.stdout.read(n) if n else b""
+        return head, body
+
+    @staticmethod
+    def _send(p, req):
+        p.stdin.write(json.dumps(req).encode("utf-8") + b"\n")
+        p.stdin.flush()
+
+    def call(self, req, fresh=False):
+        """fresh=True runs the request in a one-off helper (big STL exports),
+        so its memory goes back to the system as soon as it is done"""
+        with self.lock:
+            if fresh:
+                p, _ = self._spawn()
+                try:
+                    self._send(p, req)
+                    return self._read(p)
+                finally:
+                    try:
+                        p.stdin.close()
+                        p.wait(timeout=30)
+                    except Exception:
+                        p.kill()
+            for attempt in (0, 1):            # restart a helper that crashed, once
+                try:
+                    if self.proc is None or self.proc.poll() is not None:
+                        self.proc, _ = self._spawn()
+                    self._send(self.proc, req)
+                    return self._read(self.proc)
+                except (OSError, RuntimeError, ValueError):
+                    if self.proc is not None:
+                        self.proc.kill()
+                    self.proc = None
+                    if attempt:
+                        raise
+
+    def map_controls(self, **args):
+        head, _ = self.call({"cmd": "map", "args": args})
+        if not head.get("ok"):
+            raise ValueError(head.get("error"))
+        return None, head["used"]
+
+    def build(self, args, kind):
+        return self.call({"cmd": "build", "args": args, "kind": kind,
+                          "cache": "live" if kind == "mesh" else "export"}, fresh=(kind == "stl"))
+
+
 # ---- designs: name -> module with the rock_ring API
 DESIGNS = {"rock": rock_ring}
 DESIGN_ORDER = ["rock", "desert"]
 DESIGN_LABEL = {"rock": "Rock", "desert": "Desert"}
 DESIGN_ERR = {}
+DESIGN_PYTHON = os.environ.get("DESIGN_PYTHON", "python3")   # regular Python with numpy
 try:
     import desert_ring  # noqa: E402
     DESIGNS["desert"] = desert_ring
-except Exception as _e:   # e.g. no numpy under PyPy
-    DESIGN_ERR["desert"] = "%s: %s" % (type(_e).__name__, _e)
+except Exception as _e:   # e.g. no numpy under PyPy: run it in a helper process instead
+    try:
+        DESIGNS["desert"] = WorkerDesign("desert_ring", DESIGN_PYTHON)
+    except Exception as _e2:
+        DESIGN_ERR["desert"] = "%s: %s (helper with %s: %s)" % (type(_e).__name__, _e, DESIGN_PYTHON, _e2)
 
 
 def design_of(name):
@@ -73,8 +163,9 @@ def allowed(mod):
     return set(mod.CONTROLS) | set(mod.SEEDS) | {"ring_size"}
 
 
-HOST = "127.0.0.1"   # local only; the tunnel connects here
+HOST = os.environ.get("HOST", "127.0.0.1")   # local only; the tunnel connects here
 PORT = int(os.environ.get("PORT", "8000"))
+EXPORT_KEY = os.environ.get("EXPORT_KEY", "")   # see the note at the top
 # mesh quality (fixed, not a customer control): 0 preview 0.32 mm, 1 standard 0.20 mm.
 # PyPy solves quality 1 in ~0.2 s, faster than CPython does quality 0, so use it there.
 QUALITY = {
@@ -95,14 +186,31 @@ EXPORT_STAGES = {}        # separate caches, so exports don't evict the live vie
 EXPORT_DIR = os.path.join(HERE, "exports")
 
 
+def build_body(mod, args, stages, kind):
+    """build one ring -> (bytes or None, info, number of faces).
+    kind "mesh" = the page's preview format, "stl" = production STL."""
+    if isinstance(mod, WorkerDesign):
+        head, body = mod.build(args, kind)
+        if not head.get("ok"):
+            return None, head.get("info") or {"ok": False, "error": head.get("error")}, 0
+        return body, head["info"], int(head.get("faces") or 0)
+    out, info = mod.build_ring(cache=stages, **args)
+    if out is None:
+        return None, info, 0
+    if kind == "mesh":
+        body = mesh_bytes(out)
+    else:
+        body = stl_bytes(out) if is_grid(out) else mod.stl_bytes(out)
+    info.pop("resolved", None)
+    return body, info, len(out["faces"])
+
+
 def is_grid(out):
     return "nt" in out and "M" in out
 
 
 def stl_bytes(out):
     """binary STL in mm, triangles wound outward"""
-    if not is_grid(out):
-        return desert_ring.stl_bytes(out)
     verts, faces = out["verts"], out["faces"]
     flip = is_flipped(out)
     buf = bytearray()
@@ -160,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Export-Key")
         self.send_header("Access-Control-Expose-Headers", "X-Info, Content-Disposition")
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -238,12 +346,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 try:
                     stages = STAGES.setdefault(dname, {})
-                    out, info = mod.build_ring(cache=stages, **args)
-                    if out is None:
+                    body, info, _nf = build_body(mod, args, stages, "mesh")
+                    if body is None:
                         print("build_ring error: %s" % info.get("error"))
                         stages.clear()
                         return self._send(500, json.dumps(info).encode("utf-8"), "application/json")
-                    body = mesh_bytes(out)
                 except Exception:
                     traceback.print_exc()
                     STAGES.pop(dname, None)
@@ -261,6 +368,9 @@ class Handler(BaseHTTPRequestHandler):
     def export(self):
         """same controls as /generate, built at production resolution, sent as
         a binary STL (mm) and also saved in the exports folder"""
+        if EXPORT_KEY and not hmac.compare_digest(
+                (self.headers.get("X-Export-Key") or "").encode("utf-8"), EXPORT_KEY.encode("utf-8")):
+            return self._send(403, b"export key required")
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n > 10000:
@@ -278,11 +388,10 @@ class Handler(BaseHTTPRequestHandler):
             t0 = time.time()
             try:
                 stages = EXPORT_STAGES.setdefault(dname, {})
-                out, info = mod.build_ring(cache=stages, **args)
-                if out is None:
+                body, info, nfaces = build_body(mod, args, stages, "stl")
+                if body is None:
                     stages.clear()
                     return self._send(500, json.dumps(info).encode("utf-8"), "application/json")
-                body = stl_bytes(out)
             except Exception:
                 traceback.print_exc()
                 EXPORT_STAGES.pop(dname, None)
@@ -302,7 +411,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             traceback.print_exc()
         print("%5d ms  EXPORT %s  (%d triangles, %.1f MB)" % (
-            ms, name, 2 * len(out["faces"]), len(body) / 1e6))
+            ms, name, 2 * nfaces, len(body) / 1e6))
         self._send(200, body, "model/stl", {
             "Content-Disposition": 'attachment; filename="%s"' % name,
             "X-Info": urllib.parse.quote(json.dumps(info)),
@@ -316,7 +425,7 @@ def warm_up():
         rock_ring.build_ring(cache=STAGES.setdefault("rock", {}), quality=QUALITY["rock"],
                              form=v, mass=100 - v, flow=v, shards=v, cuts=v)
     if "desert" in DESIGNS:
-        desert_ring.build_ring(cache=STAGES.setdefault("desert", {}), quality=QUALITY["desert"])
+        build_body(DESIGNS["desert"], {"quality": QUALITY["desert"]}, STAGES.setdefault("desert", {}), "mesh")
     print("warmed up in %.1f s" % (time.time() - t))
 
 
@@ -324,8 +433,12 @@ if __name__ == "__main__":
     warm_up()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     impl = sys.implementation.name
-    print("Ring server (%s, %s) on http://localhost:%d   (Ctrl+C to stop)" % (
-        impl, ", ".join(m.VERSION for m in DESIGNS.values()), PORT))
+    print("Ring server (%s, %s) on http://localhost:%d   (Ctrl+C to stop)%s" % (
+        impl, ", ".join(m.VERSION for m in DESIGNS.values()), PORT,
+        "   [STL export locked]" if EXPORT_KEY else ""))
+    for n_, m_ in DESIGNS.items():
+        if isinstance(m_, WorkerDesign):
+            print("  design '%s' runs in a helper process (%s)" % (n_, m_.python))
     for n_, e_ in DESIGN_ERR.items():
         print("  design '%s' is off: %s" % (n_, e_))
     try:

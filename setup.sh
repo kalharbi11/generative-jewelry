@@ -15,6 +15,9 @@
 #      and restart if they crash
 #   6. firewall: only SSH comes in (the tunnel only goes out)
 #   7. helper commands: ring-url, ring-update, ring-logs
+#   8. auto-update: commits on GitHub go live by themselves within a minute
+#   9. numpy for regular Python (python3), used by designs that need it
+#      (desert_ring.py runs in a helper process; Rock stays on PyPy)
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -36,7 +39,8 @@ esac
 say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq curl ca-certificates bzip2 git ufw >/dev/null
+apt-get install -y -qq curl ca-certificates bzip2 git ufw python3 python3-numpy >/dev/null
+python3 -c 'import numpy; print("numpy", numpy.__version__, "for", __import__("sys").executable)'
 
 say "Swap"
 if [ "$(swapon --show --noheadings | wc -l)" -eq 0 ]; then
@@ -176,7 +180,36 @@ cat > /usr/local/bin/ring-logs <<'EOF'
 # live server log (Ctrl+C to leave)
 journalctl -u ring -f -n 30 -o cat
 EOF
-chmod 755 /usr/local/bin/ring-url /usr/local/bin/ring-update /usr/local/bin/ring-logs
+cat > /usr/local/bin/ring-autoupdate <<'EOF'
+#!/bin/sh
+# run by a timer every minute: if GitHub has new commits, apply them with ring-update
+cd /opt/ring || exit 0
+export GIT_SSH_COMMAND="ssh -i /root/.ssh/ring_deploy -o IdentitiesOnly=yes -o BatchMode=yes"
+git fetch -q origin || exit 0
+[ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] && exit 0
+exec /usr/local/bin/ring-update
+EOF
+chmod 755 /usr/local/bin/ring-url /usr/local/bin/ring-update /usr/local/bin/ring-logs /usr/local/bin/ring-autoupdate
+
+cat > /etc/systemd/system/ring-autoupdate.service <<EOF
+[Unit]
+Description=Apply ring site updates from GitHub
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ring-autoupdate
+EOF
+cat > /etc/systemd/system/ring-autoupdate.timer <<EOF
+[Unit]
+Description=Check GitHub for ring site updates every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
+EOF
 
 say "Firewall"
 ufw allow OpenSSH >/dev/null
@@ -190,7 +223,9 @@ systemctl restart ring.service
 for i in $(seq 1 60); do curl -fs -m 1 http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
 curl -fs -m 2 http://127.0.0.1:8000/health >/dev/null || { echo "server did not start:"; journalctl -u ring -n 30 --no-pager -o cat; exit 1; }
 echo "server is up"
+journalctl -u ring -n 20 --no-pager -o cat | grep -E "design|Ring server" || true
 systemctl enable --now ring-tunnel.service >/dev/null 2>&1
+systemctl enable --now ring-autoupdate.timer >/dev/null 2>&1
 URL=""
 for i in $(seq 1 45); do URL="$(ring-url)"; [ -n "$URL" ] && break; sleep 1; done
 
@@ -205,6 +240,7 @@ fi
 echo
 echo "Keep the studio link private. Useful commands:"
 echo "  ring-url      show the public address (it changes if the server reboots)"
-echo "  ring-update   pull new files from GitHub and restart"
+echo "  (commits on GitHub go live by themselves within a minute)"
+echo "  ring-update   pull new files from GitHub right now"
 echo "  ring-logs     watch the server log"
 echo "  cd $APP && ring-python bench.py     speed test"
