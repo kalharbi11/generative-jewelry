@@ -29,7 +29,8 @@ Endpoints
   POST /generate   JSON {"client": "...", "design": "rock",
                          "params": {"form": 50, ..., "cuts_seed": 2, "ring_size": 8.5}}
                    -> binary mesh, one of two layouts:
-                      grid    (rock):   int32 nt, int32 M, int32 flip, float32 xyz * nt*M
+                      grid    (rock):   int32 nt, int32 M, int32 flags, float32 xyz * nt*M,
+                                        then (flags & 2) 1 bit per quad: split a-c (0) or b-d (1)
                       indexed (desert): int32 -2, int32 nv, int32 nq,
                                         float32 xyz * nv, uint32 quad * nq
                    header X-Info = the script's info JSON (url-encoded)
@@ -217,8 +218,9 @@ def stl_bytes(out):
     buf += b"rock ring".ljust(80, b" ")
     buf += struct.pack("<I", 2 * len(faces))
     pack = struct.Struct("<12fH").pack
-    for (a, b, c, d) in faces:
-        for tri in ((a, b, c), (a, c, d)):
+    sp = out.get("split") or [0] * len(faces)
+    for (a, b, c, d), s_ in zip(faces, sp):
+        for tri in (((a, b, d), (b, c, d)) if s_ else ((a, b, c), (a, c, d))):
             p, q, r = (verts[k] for k in (tri[::-1] if flip else tri))
             n = rock_ring.v_norm(rock_ring.v_cross((q[0] - p[0], q[1] - p[1], q[2] - p[2]),
                                                    (r[0] - p[0], r[1] - p[1], r[2] - p[2])))
@@ -250,12 +252,22 @@ def mesh_bytes(out):
         return struct.pack("<iii", -2, len(V), len(F)) + V.tobytes() + F.tobytes()
     nt, M = out["nt"], out["M"]
     verts = out["verts"]
-    head = array.array("i", [nt, M, 1 if is_flipped(out) else 0])
+    sp = out.get("split")
+    # flags: bit 0 = faces wind inward, bit 1 = a split bitmask follows the positions
+    head = array.array("i", [nt, M, (1 if is_flipped(out) else 0) | (2 if sp else 0)])
     pos = array.array("f", [c for v in verts for c in v])
     if sys.byteorder != "little":
         head.byteswap()
         pos.byteswap()
-    return head.tobytes() + pos.tobytes()
+    body = head.tobytes() + pos.tobytes()
+    if sp:
+        # one bit per quad (0 = split a-c, 1 = split b-d), packed 8 per byte
+        bits = bytearray((len(sp) + 7) // 8)
+        for q, v in enumerate(sp):
+            if v:
+                bits[q >> 3] |= 1 << (q & 7)
+        body += bytes(bits)
+    return body
 
 
 class Handler(BaseHTTPRequestHandler):

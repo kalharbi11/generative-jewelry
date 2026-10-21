@@ -1396,6 +1396,13 @@ def build_organic(P, B):
     form_lumps_strands(P, B, D)
     form_shards(P, B, D)
     form_terrace(P, B, D)
+    # shard borders and terrace steps are steep: where the surface jumps a lot
+    # between neighbouring sections, smooth out the section-to-section teeth
+    nt, M = B["nt"], B["M"]
+    thr = 1.2 * P["resolution"]
+    steep = [abs(D[((k // M + 1) % nt) * M + k % M] - D[((k // M - 1) % nt) * M + k % M]) > thr
+             for k in range(B["NV"])]
+    _dezigzag(B, (D,), steep)
     _floor(B, D)
     return D
 
@@ -1404,7 +1411,47 @@ def build_cuts(P, B, D):
     OX = [0.0] * B["NV"]
     OY = [0.0] * B["NV"]
     form_cuts(P, B, D, OX, OY)
+    _dezigzag(B, (OX, OY), [abs(OX[k]) + abs(OY[k]) > 1e-9 for k in range(B["NV"])])
     return (OX, OY)
+
+
+DEZIGZAG = True       # remove section-to-section saw-teeth on steep walls
+DZ_PASSES = 2         # Taubin passes (each = one shrink + one inflate step)
+
+
+def _dezigzag(B, fields, moved):
+    """Each cross-section is cut on its own, so a steep wall can get a vertex on
+    its corner in one section and miss it in the next; side by side that reads
+    as a comb of teeth. A Taubin low-pass along the ring (across sections only,
+    never within a section) removes that 2-3 section alternation and leaves
+    broader shapes and the crisp corners inside each section as they are.
+    Only vertices the step actually moved (and their direct neighbours) change."""
+    if not DEZIGZAG:
+        return
+    nt, M = B["nt"], B["M"]
+    act = [False] * (nt * M)
+    for k in range(nt * M):
+        if moved[k]:
+            i, j = k // M, k % M
+            act[k] = True
+            act[((i + 1) % nt) * M + j] = True
+            act[((i - 1) % nt) * M + j] = True
+    ks = [k for k in range(nt * M) if act[k]]
+    if not ks:
+        return
+    NV = nt * M
+    for F in fields:
+        for _ in range(DZ_PASSES):
+            for lam in (0.5, -0.53):
+                upd = []
+                for k in ks:
+                    i = k // M
+                    j = k - i * M
+                    a = F[((i - 1) % nt) * M + j]
+                    b = F[((i + 1) % nt) * M + j]
+                    upd.append(F[k] + lam * (0.5 * (a + b) - F[k]))
+                for k, v in zip(ks, upd):
+                    F[k] = v
 
 
 # --------------------------------------------------------------------------
@@ -1485,6 +1532,7 @@ def generate(raw_params=None, cache=None):
         for j in range(M):
             j2 = (j + 1) % M
             faces.append((i * M + j, i * M + j2, i2 * M + j2, i2 * M + j))
+    split = quad_splits(verts, faces)
 
     # ---- analysis: radial wall thickness per section
     thick = [None] * NV
@@ -1554,7 +1602,41 @@ def generate(raw_params=None, cache=None):
     ]
     return dict(verts=verts, faces=faces, thick=thick, D=Dfin, report="\n".join(lines),
                 width=(width_min, width_max), max_wall=t_max, inner_diameter=ID,
-                min_wall=min_c[0], min_any=min_any[0], volume=vol, params=P, nt=nt, M=M)
+                min_wall=min_c[0], min_any=min_any[0], volume=vol, params=P, nt=nt, M=M,
+                split=split)
+
+
+SPLIT_MARGIN = 0.02   # only leave the default diagonal when the fold is clearly on the other one
+
+
+def quad_splits(verts, faces):
+    """For each quad (a, b, c, d): 0 = split along a-c, 1 = split along b-d.
+    A crisp edge that runs diagonally across the grid lands on quad diagonals;
+    folding each quad along the diagonal that matches the surface keeps the
+    edge straight instead of a saw-tooth. Vertex positions are not touched."""
+    out = [0] * len(faces)
+    for f, (a, b, c, d) in enumerate(faces):
+        A, Bv, C, Dv = verts[a], verts[b], verts[c], verts[d]
+        abx, aby, abz = Bv[0] - A[0], Bv[1] - A[1], Bv[2] - A[2]
+        acx, acy, acz = C[0] - A[0], C[1] - A[1], C[2] - A[2]
+        adx, ady, adz = Dv[0] - A[0], Dv[1] - A[1], Dv[2] - A[2]
+        # split a-c: triangles (a, b, c) and (a, c, d)
+        n1 = (aby * acz - abz * acy, abz * acx - abx * acz, abx * acy - aby * acx)
+        n2 = (acy * adz - acz * ady, acz * adx - acx * adz, acx * ady - acy * adx)
+        # split b-d: triangles (a, b, d) and (b, c, d)
+        n3 = (aby * adz - abz * ady, abz * adx - abx * adz, abx * ady - aby * adx)
+        bcx, bcy, bcz = C[0] - Bv[0], C[1] - Bv[1], C[2] - Bv[2]
+        bdx, bdy, bdz = Dv[0] - Bv[0], Dv[1] - Bv[1], Dv[2] - Bv[2]
+        n4 = (bcy * bdz - bcz * bdy, bcz * bdx - bcx * bdz, bcx * bdy - bcy * bdx)
+        l1 = math.sqrt(n1[0] ** 2 + n1[1] ** 2 + n1[2] ** 2) * math.sqrt(n2[0] ** 2 + n2[1] ** 2 + n2[2] ** 2)
+        l2 = math.sqrt(n3[0] ** 2 + n3[1] ** 2 + n3[2] ** 2) * math.sqrt(n4[0] ** 2 + n4[1] ** 2 + n4[2] ** 2)
+        if l1 < 1e-18 or l2 < 1e-18:
+            continue
+        c_ac = (n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]) / l1
+        c_bd = (n3[0] * n4[0] + n3[1] * n4[1] + n3[2] * n4[2]) / l2
+        if c_bd > c_ac + SPLIT_MARGIN:
+            out[f] = 1
+    return out
 
 
 
@@ -1738,9 +1820,14 @@ def write_stl(out, path):
     import struct
     V = out["verts"]
     tris = []
-    for (a, b, c, d) in out["faces"]:
-        tris.append((a, b, c))
-        tris.append((a, c, d))
+    sp = out.get("split") or [0] * len(out["faces"])
+    for (a, b, c, d), s in zip(out["faces"], sp):
+        if s:
+            tris.append((a, b, d))
+            tris.append((b, c, d))
+        else:
+            tris.append((a, b, c))
+            tris.append((a, c, d))
     with open(path, "wb") as f:
         f.write(b"website_ring".ljust(80, b" "))
         f.write(struct.pack("<I", len(tris)))
