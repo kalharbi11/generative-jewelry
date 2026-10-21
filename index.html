@@ -439,7 +439,8 @@ const LOOK = {
   keyLight: 1.6,        // hard top-left light for crisp highlights on the facets
   color: 0xdedad3,      // silver tint (lower = darker metal)
   roughness: 0.42,      // the matte body (satin / sandblast)
-  polish: 0.1,          // roughness on rubbed high points and rims
+  polish: 0.24,         // roughness on rubbed high points: satin, not mirror
+  polishBrush: 0.18,    // fine brush lines on the rubbed areas (0 = smooth)
   polishDepth: 0.08,    // mm a ridge must stand out to be fully polished
   polishSpread: 14,     // extra smoothing for the broad pass: larger = pad sees bigger bumps
   polishReach: 0.02,    // mm above the broad average where the pad starts (lower = reaches further down)
@@ -515,6 +516,7 @@ const FIN = {
   uGrain: { value: LOOK.grain }, uGrainScale: { value: LOOK.grainScale },
   uWave: { value: LOOK.wave }, uWaveScale: { value: LOOK.waveScale },
   uPolish: { value: LOOK.polish }, uRoughVar: { value: LOOK.roughVar },
+  uBrush: { value: LOOK.polishBrush },
 };
 silver.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, FIN);
@@ -524,7 +526,7 @@ silver.onBeforeCompile = sh => {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
 varying float vWear; varying vec3 vObj;
-uniform mat3 uNM; uniform float uGrain, uGrainScale, uWave, uWaveScale, uPolish, uRoughVar;
+uniform mat3 uNM; uniform float uGrain, uGrainScale, uWave, uWaveScale, uPolish, uRoughVar, uBrush;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -543,6 +545,12 @@ roughnessFactor = mix(roughnessFactor, uPolish, vWear);`)
   float px = length(fwidth(vObj));                                  // mm per pixel here
   float fade = 1.0 - smoothstep(1.0, 2.2, px * uGrainScale);        // grain smaller than a pixel: drop it
   vec3 gObj = vg(vObj * uWaveScale) * uWave + vg(vObj * uGrainScale) * (uGrain * fade * (1.0 - vWear));
+  // brush lines on the rubbed areas: fine scratches running around the band
+  // (made from height and radius only, so there is no seam anywhere)
+  float r = max(length(vObj.xz), 1e-3);
+  vec3 bq = vec3(vObj.y * 28.0 + 1.6 * vn(vObj * 1.3), r * 28.0, 0.5);
+  vec3 bg = vg(bq) * (uBrush * vWear * (1.0 - smoothstep(0.8, 2.0, px * 28.0)));
+  gObj += vec3(bg.y * vObj.x / r, bg.x, bg.y * vObj.z / r);
   vec3 gV = uNM * gObj;
   normal = normalize(normal - (gV - dot(gV, normal) * normal));
 }`);
