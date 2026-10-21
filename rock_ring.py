@@ -1400,9 +1400,12 @@ def build_organic(P, B):
     # between neighbouring sections, smooth out the section-to-section teeth
     nt, M = B["nt"], B["M"]
     thr = 1.2 * P["resolution"]
-    steep = [abs(D[((k // M + 1) % nt) * M + k % M] - D[((k // M - 1) % nt) * M + k % M]) > thr
+    # steep across the sections, or steep within a section (walls that run along
+    # the band: their crest drifts from section to section and reads as flutes)
+    steep = [abs(D[((k // M + 1) % nt) * M + k % M] - D[((k // M - 1) % nt) * M + k % M]) > thr or
+             abs(D[(k // M) * M + (k % M + 1) % M] - D[(k // M) * M + (k % M - 1) % M]) > 1.2 * thr
              for k in range(B["NV"])]
-    _dezigzag(B, (D,), steep)
+    _dezigzag(B, (D,), steep, passes=2)
     _floor(B, D)
     return D
 
@@ -1416,10 +1419,10 @@ def build_cuts(P, B, D):
 
 
 DEZIGZAG = True       # remove section-to-section saw-teeth on steep walls
-DZ_PASSES = 2         # Taubin passes (each = one shrink + one inflate step)
+DZ_PASSES = 3         # Taubin passes (each = one shrink + one inflate step)
 
 
-def _dezigzag(B, fields, moved):
+def _dezigzag(B, fields, moved, passes=None):
     """Each cross-section is cut on its own, so a steep wall can get a vertex on
     its corner in one section and miss it in the next; side by side that reads
     as a comb of teeth. A Taubin low-pass along the ring (across sections only,
@@ -1441,7 +1444,7 @@ def _dezigzag(B, fields, moved):
         return
     NV = nt * M
     for F in fields:
-        for _ in range(DZ_PASSES):
+        for _ in range(passes or DZ_PASSES):
             for lam in (0.5, -0.53):
                 upd = []
                 for k in ks:
