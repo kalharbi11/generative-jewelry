@@ -166,6 +166,7 @@ INNER_RELIEF = 0.15    # reserved for step-2 texture inside the bore (mm)
 FLOOR_SOFT = 0.10      # softness of the thickness clamp (mm)
 CUT_ARC_BLEND = 1.0    # cut vertex placement: 0 projection, 1 arc-length
 CUT_SNAP = True        # snap a vertex onto each cut corner
+CUT_CORNERS = False    # experimental: pin corners to vertices (off: it bunches vertices)
 TWO_PI = 2.0 * math.pi
 DENS_SILVER, DENS_14K, DENS_18K = 10.36, 13.07, 15.58   # g/cm3
 
@@ -1174,7 +1175,7 @@ def _cut_bridges(specs, merge):
     return out
 
 
-def _apply_cut(P, B, D, OX, OY, C):
+def _apply_cut(P, B, D, OX, OY, C, PL=None):
     """exact 2D boolean in every cross-section the cut touches.
     The cut solid meets a section as a convex polygon; each run of outline
     vertices inside it is moved onto the polygon's boundary (the part that
@@ -1203,10 +1204,12 @@ def _apply_cut(P, B, D, OX, OY, C):
     i0 = C["k0"] // M
     w_rows = min(nt // 2 - 1, int(reach / (R_in * B["dth"])) + 2)
     margin = 0.02
+    new_prev = {}
     for di in range(-w_rows, w_rows + 1):
         i = (i0 + di) % nt
         S = sec[i]
         ct, st, zc = S["c"], S["s"], S["zc"]
+        prev_corner, new_prev = new_prev, {}       # corners of the previous section
         lines = []
         for (N, o) in planes:
             a = N[0] * ct + N[2] * st
@@ -1360,8 +1363,52 @@ def _apply_cut(P, B, D, OX, OY, C):
             for q in range(n_r):
                 acc += inc[q]
                 fr.append(acc / itot)
-            # snap the nearest vertex onto each polygon corner (crisp edges)
-            for q in (range(1, len(pts) - 1) if CUT_SNAP else ()):
+            # every corner gets its own vertex, the rest are spread evenly over
+            # each face in proportion to its length: corners are then always
+            # on a vertex, in every section, so the edges stay straight
+            # The rim (where the cut leaves the uncut surface, at both ends of
+            # the run) and every corner get their own vertex; the rest are spread
+            # evenly over each face. Rims and corners then sit on a vertex in
+            # every section, so the crest of each wall stays straight.
+            ncor = len(pts) - 2
+            corners_done = False
+            if CUT_CORNERS and n_r >= ncor + 3:
+                # which vertex (0 .. n_r-1) each corner goes to: 0 and n_r-1 are the rims
+                pos = [0]
+                for q in range(1, ncor + 1):
+                    pos.append(int(round(1 + (n_r - 3) * cum[q] / tot)) if n_r > 3 else q)
+                pos.append(n_r - 1)
+                # keep each corner within one vertex of where it sat in the previous
+                # section: then a mesh edge (or quad diagonal) always joins them and
+                # the crease is straight, even when it crosses the sections steeply
+                keys = []
+                for q in range(1, ncor + 1):
+                    cx_, cy_ = pts[q]
+                    key = frozenset(li for li, (a, b, c) in enumerate(lines)
+                                    if abs(a * cx_ + b * cy_ + c) < 1e-6 * (math.hypot(a, b) + 1e-12) + 1e-9)
+                    keys.append(key)
+                    pj = prev_corner.get(key)
+                    if pj is not None and key:
+                        r_ = (pj - run[0]) % M
+                        if 0 < r_ < n_r - 1:
+                            pos[q] = max(r_ - 1, min(r_ + 1, pos[q]))
+                for q in range(1, ncor + 1):                    # strictly increasing,
+                    pos[q] = max(pos[q], pos[q - 1] + 1)       # one vertex per corner
+                for q in range(ncor, 0, -1):
+                    pos[q] = min(pos[q], pos[q + 1] - 1)
+                if all(pos[q] < pos[q + 1] for q in range(ncor + 1)) and pos[1 if ncor else 0] >= (1 if ncor else 0):
+                    fr = [0.0] * n_r
+                    for q in range(ncor + 1):                  # even spacing between anchors
+                        a_, b_ = pos[q], pos[q + 1]
+                        fa, fb = cum[q] / tot, cum[q + 1] / tot
+                        for t_ in range(a_, b_ + 1):
+                            fr[t_] = fa + (fb - fa) * (t_ - a_) / (b_ - a_)
+                    for q in range(1, ncor + 1):
+                        if keys[q - 1]:
+                            new_prev[keys[q - 1]] = run[pos[q]]
+                    corners_done = True
+            # (otherwise) snap the nearest vertex onto each polygon corner
+            for q in (range(1, len(pts) - 1) if CUT_SNAP and not corners_done else ()):
                 pc = cum[q] / tot
                 idx = min(range(n_r), key=lambda r_: abs(fr[r_] - pc))
                 lo_ = fr[idx - 1] if idx > 0 else 0.0
@@ -1373,9 +1420,17 @@ def _apply_cut(P, B, D, OX, OY, C):
                 k = base + q
                 OX[k] += nxp - xs[q]
                 OY[k] += nyp - ys[q]
+                if PL is not None:
+                    # which faces of the cut this vertex now sits on (1 = face, 2 = corner)
+                    on = []
+                    for (a, b, c) in lines:
+                        h = math.hypot(a, b)
+                        if h > 1e-12 and abs(a * nxp + b * nyp + c) < 1e-6 * h + 1e-9:
+                            on.append((a / h, b / h, c / h))
+                    PL[k] = on
 
 
-def form_cuts(P, B, D, OX, OY):
+def form_cuts(P, B, D, OX, OY, PL=None):
     I = P["form_intensity"]
     nc = int(round(P["cut_count"]))
     if nc <= 0 or P["cut_depth"] <= 0 or I <= 0:
@@ -1388,7 +1443,7 @@ def form_cuts(P, B, D, OX, OY):
     specs = [_cut_spec(P, B, D, OX, OY, rng, smp) for _ in range(nc)]
     specs += _cut_bridges(specs, P["cut_merge"])
     for C in specs:
-        _apply_cut(P, B, D, OX, OY, C)
+        _apply_cut(P, B, D, OX, OY, C, PL)
 
 
 def build_organic(P, B):
@@ -1413,9 +1468,89 @@ def build_organic(P, B):
 def build_cuts(P, B, D):
     OX = [0.0] * B["NV"]
     OY = [0.0] * B["NV"]
-    form_cuts(P, B, D, OX, OY)
-    _dezigzag(B, (OX, OY), [abs(OX[k]) + abs(OY[k]) > 1e-9 for k in range(B["NV"])])
+    PL = {}
+    form_cuts(P, B, D, OX, OY, PL)
+    moved = [abs(OX[k]) + abs(OY[k]) > 1e-9 for k in range(B["NV"])]
+    _dezigzag(B, (OX, OY), moved)
     return (OX, OY)
+
+
+EDGE_ROUND = True     # tiny round-over on cut edges so they can't stair-step on the grid
+ER_PASSES = 6         # each pass rounds a little more (6 ~ one grid cell)
+ER_STEEP = 0.35       # how sharply the outline must turn (x grid size) to count as an edge
+
+
+def _round_edges(P, B, X, Y, OX, OY):
+    """A perfectly sharp edge can only follow the mesh grid where it runs along
+    grid lines; anywhere else it becomes a staircase one grid cell high. That is
+    real geometry (it would print), not shading. Rounding each sharp edge over
+    about one grid cell removes the staircase. Runs on the final section
+    positions X, Y, on the cut area and wherever the surface is steep (shard and
+    terrace walls): Taubin smoothing (shrink, then inflate) with the 4 grid
+    neighbours. Points on a flat face stay on that face, only creases round
+    over, and the overall shape and wall thickness don't shrink."""
+    if not EDGE_ROUND:
+        return
+    nt, M, NV = B["nt"], B["M"], B["NV"]
+    thr = ER_STEEP * P["resolution"]
+    act = [False] * NV
+    for k in range(NV):
+        i, j = k // M, k % M
+        n4 = (((i + 1) % nt) * M + j, ((i - 1) % nt) * M + j, i * M + (j + 1) % M, i * M + (j - 1) % M)
+        sharp = abs(OX[k]) + abs(OY[k]) > 1e-9
+        if not sharp:
+            # steep: the outline turns sharply here (second difference across the grid)
+            for (a_, b_) in ((n4[0], n4[1]), (n4[2], n4[3])):
+                ex = X[a_] + X[b_] - 2.0 * X[k]
+                ey = Y[a_] + Y[b_] - 2.0 * Y[k]
+                if ex * ex + ey * ey > thr * thr:
+                    sharp = True
+                    break
+        if sharp:
+            act[k] = True
+            for kk in n4:
+                act[kk] = True
+    ks = [k for k in range(NV) if act[k]]
+    nb = []
+    for k in ks:
+        i, j = k // M, k % M
+        nb.append((((i + 1) % nt) * M + j, ((i - 1) % nt) * M + j, i * M + (j + 1) % M, i * M + (j - 1) % M))
+    for _ in range(ER_PASSES):
+        for lam in (0.5, -0.53):
+            ux = [X[k] + lam * (0.25 * (X[a] + X[b] + X[c] + X[d]) - X[k]) for k, (a, b, c, d) in zip(ks, nb)]
+            uy = [Y[k] + lam * (0.25 * (Y[a] + Y[b] + Y[c] + Y[d]) - Y[k]) for k, (a, b, c, d) in zip(ks, nb)]
+            for k, x, y in zip(ks, ux, uy):
+                X[k] = x
+                Y[k] = y
+
+
+def _reproject(B, D, OX, OY, PL):
+    """after smoothing, put every cut vertex back exactly on the flat face it
+    belongs to (or on the corner where two faces meet), inside its own section.
+    The smoothing evens out where vertices sit; this keeps the faces truly flat
+    and the corners truly straight, so no saw-tooth or striations remain."""
+    if not DEZIGZAG:
+        return
+    bxl, byl, dxl, dyl = B["bx"], B["by"], B["dx"], B["dy"]
+    for k, on in PL.items():
+        if not on:
+            continue
+        x = bxl[k] + D[k] * dxl[k] + OX[k]
+        y = byl[k] + D[k] * dyl[k] + OY[k]
+        a1, b1, c1 = on[0]
+        if len(on) >= 2:
+            a2, b2, c2 = on[1]
+            det = a1 * b2 - a2 * b1
+            if abs(det) > 0.05:                  # a real corner: snap onto it
+                nx_ = (-c1 * b2 + c2 * b1) / det
+                ny_ = (-a1 * c2 + a2 * c1) / det
+                if (nx_ - x) ** 2 + (ny_ - y) ** 2 < 0.25:
+                    OX[k] += nx_ - x
+                    OY[k] += ny_ - y
+                    continue
+        g = a1 * x + b1 * y + c1                 # one face: drop straight onto it
+        OX[k] -= g * a1
+        OY[k] -= g * b1
 
 
 DEZIGZAG = True       # remove section-to-section saw-teeth on steep walls
@@ -1517,18 +1652,18 @@ def generate(raw_params=None, cache=None):
     verts = [None] * NV
     fx = [0.0] * NV
     fy = [0.0] * NV
+    for k in range(NV):
+        fx[k] = bx[k] + Dfin[k] * ddx[k] + OX[k]
+        fy[k] = by[k] + Dfin[k] * ddy[k] + OY[k]
+    _round_edges(P, B, fx, fy, OX, OY)
     for i in range(nt):
         S = sec[i]
         ct, st, zc = S["c"], S["s"], S["zc"]
         base = i * M
         for j in range(M):
             k = base + j
-            x = bx[k] + Dfin[k] * ddx[k] + OX[k]
-            y = by[k] + Dfin[k] * ddy[k] + OY[k]
-            fx[k] = x
-            fy[k] = y
-            r = R_in + x
-            verts[k] = (r * ct, y + zc, r * st)
+            r = R_in + fx[k]
+            verts[k] = (r * ct, fy[k] + zc, r * st)
     faces = []
     for i in range(nt):
         i2 = (i + 1) % nt
@@ -1668,7 +1803,7 @@ RING_SIZE = dict(name="ring_size", label="Size (US)", default=8.5, min=3.0, max=
 REF_ID = 11.63 + 0.8128 * 8.5          # 18.54 mm: the size everything was tuned at
 
 CONTROLS = ("form", "cuts", "flow", "mass", "shards")
-QUALITY_RES = {0: 0.32, 1: 0.20, 2: 0.12}
+QUALITY_RES = {0: 0.32, 1: 0.20, 2: 0.08}   # 2 = STL export for printing
 
 
 def _num(v, default, lo, hi):
