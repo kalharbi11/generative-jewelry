@@ -38,10 +38,20 @@ Endpoints
                    faces itself and only the positions travel over the network.
   POST /export     same body -> binary STL (mm) at production quality (0.12 mm).
                    A copy plus its info JSON is saved in the exports folder.
+
+Rock field (a separate app, folder rockfield/): server.py starts
+rockfield/rockfield_server.py on regular Python (python3 with numpy, like the
+Desert helper) on 127.0.0.1:8010 and passes everything under /rockfield/
+through to it, so it shares this site's address:
+    https://<site>/rockfield/              the rock field page
+    https://<site>/rockfield/?studio=<key> same, with STL export
+It restarts by itself if it stops. FIELD_PORT changes its port; FIELD=0 turns
+it off.
 """
 
 import array
 import hmac
+import http.client
 import json
 import os
 import struct
@@ -182,6 +192,54 @@ LATEST = {}               # browser id -> newest request number
 COUNTER = [0]
 
 
+class FieldApp(object):
+    """rockfield/rockfield_server.py in its own process (regular Python + numpy).
+    The ring site passes /rockfield/... through to it (see Handler.field_proxy)."""
+
+    PREFIX = "/rockfield"
+
+    def __init__(self, python, port):
+        self.python, self.port = python, port
+        self.script = os.path.join(HERE, "rockfield", "rockfield_server.py")
+        self.proc = None
+        self.lock = threading.Lock()
+        self.error = ""
+
+    def start(self):
+        """start (or restart) the helper if it is not running"""
+        with self.lock:
+            if self.proc is not None and self.proc.poll() is None:
+                return
+            if not os.path.exists(self.script):
+                self.error = "rockfield/rockfield_server.py not found"
+                return
+            env = dict(os.environ, PORT=str(self.port), HOST="127.0.0.1",
+                       EXPORT_LOCKED="1" if EXPORT_KEY else "0",
+                       EXPORT_DIR=os.path.join(EXPORT_DIR, "rockfield"))
+            env.pop("EXPORT_KEY", None)          # the helper never needs the key itself
+            try:
+                self.proc = subprocess.Popen([self.python, "-u", self.script],
+                                             cwd=os.path.dirname(self.script), env=env)
+                self.error = ""
+            except OSError as e:
+                self.proc = None
+                self.error = "could not start %s: %s" % (self.python, e)
+
+    def running(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def request(self, method, path, body, headers):
+        """one request to the helper -> open HTTPResponse (caller reads it)"""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=900)
+        conn.request(method, path, body=body, headers=headers)
+        return conn, conn.getresponse()
+
+
+FIELD = None
+if os.environ.get("FIELD", "1") != "0":
+    FIELD = FieldApp(DESIGN_PYTHON, int(os.environ.get("FIELD_PORT", "8010")))
+
+
 EXPORT_QUALITY = 2        # production resolution (rock 0.12 mm, desert 0.08 mm voxels)
 EXPORT_STAGES = {}        # separate caches, so exports don't evict the live view's stages
 EXPORT_DIR = os.path.join(HERE, "exports")
@@ -294,7 +352,62 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self._send(204)
 
+    def is_field(self):
+        p = self.path.split("?")[0]
+        return FIELD is not None and (p == FieldApp.PREFIX or p.startswith(FieldApp.PREFIX + "/"))
+
+    def field_proxy(self, method):
+        """pass /rockfield/... through to the rock field helper"""
+        path, _, query = self.path.partition("?")
+        if path == FieldApp.PREFIX:            # /rockfield -> /rockfield/ so the page's relative links work
+            return self._send(301, b"", extra={"Location": FieldApp.PREFIX + "/" + ("?" + query if query else "")})
+        sub = path[len(FieldApp.PREFIX):] or "/"
+        if method == "POST" and sub == "/export" and EXPORT_KEY and not hmac.compare_digest(
+                (self.headers.get("X-Export-Key") or "").encode("utf-8"), EXPORT_KEY.encode("utf-8")):
+            return self._send(403, b"export key required")
+        body = None
+        if method == "POST":
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 100000:
+                return self._send(413, b"too large")
+            body = self.rfile.read(n)
+        headers = {"Content-Type": self.headers.get("Content-Type") or "application/json"}
+        resp = None
+        for attempt in range(25):              # helper starting up: wait up to ~12 s
+            try:
+                conn, resp = FIELD.request(method, sub + ("?" + query if query else ""), body, headers)
+                break
+            except (ConnectionError, OSError):
+                FIELD.start()
+                if not FIELD.running() and FIELD.error:
+                    break
+                time.sleep(0.5)
+        if resp is None:
+            msg = "The rock field app is not running%s. Try again in a few seconds." % (
+                ": " + FIELD.error if FIELD.error else "")
+            return self._send(503, msg.encode("utf-8"))
+        try:
+            self.send_response(resp.status)
+            self.send_header("Access-Control-Expose-Headers", "X-Info, Content-Disposition")
+            self.send_header("Cache-Control", "no-store")
+            for k in ("Content-Type", "Content-Length", "X-Info", "Content-Disposition"):
+                v = resp.getheader(k)
+                if v is not None:
+                    self.send_header(k, v)
+            self.end_headers()
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass                               # the visitor closed the page
+        finally:
+            conn.close()
+
     def do_GET(self):
+        if self.is_field():
+            return self.field_proxy("GET")
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
@@ -317,6 +430,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found")
 
     def do_POST(self):
+        if self.is_field():
+            return self.field_proxy("POST")
         path = self.path.split("?")[0]
         if path == "/export":
             return self.export()
@@ -442,6 +557,8 @@ def warm_up():
 
 
 if __name__ == "__main__":
+    if FIELD is not None:
+        FIELD.start()      # starts now, warms up while the ring designs do
     warm_up()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     impl = sys.implementation.name
@@ -453,7 +570,13 @@ if __name__ == "__main__":
             print("  design '%s' runs in a helper process (%s)" % (n_, m_.python))
     for n_, e_ in DESIGN_ERR.items():
         print("  design '%s' is off: %s" % (n_, e_))
+    if FIELD is not None:
+        print("  rock field: /rockfield/ -> %s on port %d%s" % (
+            FIELD.python, FIELD.port, "" if FIELD.running() else "  (NOT running: %s)" % FIELD.error))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        if FIELD is not None and FIELD.running():
+            FIELD.proc.terminate()     # don't leave the helper holding its port
