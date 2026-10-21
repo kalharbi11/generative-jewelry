@@ -7,7 +7,8 @@ A second app that lives on the same server and the same address:
     https://<site>/rockfield/                 the rock field page (public)
     https://<site>/rockfield/?studio=<key>    same, with STL export (keep private)
 
-Files are in `rockfield/`. `server.py` starts `rockfield/rockfield_server.py`
+Files (top folder, next to `server.py`): `rock_field.py`, `cnc_relief.py`,
+`rockfield_server.py`, `rockfield.html`. `server.py` starts `rockfield_server.py`
 by itself on regular `python3` (numpy, installed by `setup.sh`) on port 8010
 and passes `/rockfield/...` through to it. Nothing to install or start by hand:
 push to GitHub and the auto-update restarts the server within a minute.
@@ -19,7 +20,6 @@ so). Change with `FIELD_MAX_VOXELS` / `FIELD_MAX_EXPORT_VOXELS` in
 
 Run it alone on your own computer (no limits):
 
-    cd rockfield
     FIELD_MAX_VOXELS=0 FIELD_MAX_EXPORT_VOXELS=0 python rockfield_server.py
     # then open http://localhost:8010
 

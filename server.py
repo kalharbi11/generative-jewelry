@@ -39,8 +39,9 @@ Endpoints
   POST /export     same body -> binary STL (mm) at production quality (0.12 mm).
                    A copy plus its info JSON is saved in the exports folder.
 
-Rock field (a separate app, folder rockfield/): server.py starts
-rockfield/rockfield_server.py on regular Python (python3 with numpy, like the
+Rock field (a separate app: rock_field.py, cnc_relief.py, rockfield_server.py,
+rockfield.html, all in this folder): server.py starts rockfield_server.py
+on regular Python (python3 with numpy, like the
 Desert helper) on 127.0.0.1:8010 and passes everything under /rockfield/
 through to it, so it shares this site's address:
     https://<site>/rockfield/              the rock field page
@@ -193,14 +194,14 @@ COUNTER = [0]
 
 
 class FieldApp(object):
-    """rockfield/rockfield_server.py in its own process (regular Python + numpy).
+    """rockfield_server.py in its own process (regular Python + numpy).
     The ring site passes /rockfield/... through to it (see Handler.field_proxy)."""
 
     PREFIX = "/rockfield"
 
     def __init__(self, python, port):
         self.python, self.port = python, port
-        self.script = os.path.join(HERE, "rockfield", "rockfield_server.py")
+        self.script = os.path.join(HERE, "rockfield_server.py")
         self.proc = None
         self.lock = threading.Lock()
         self.error = ""
@@ -211,7 +212,7 @@ class FieldApp(object):
             if self.proc is not None and self.proc.poll() is None:
                 return
             if not os.path.exists(self.script):
-                self.error = "rockfield/rockfield_server.py not found"
+                self.error = "rockfield_server.py not found"
                 return
             env = dict(os.environ, PORT=str(self.port), HOST="127.0.0.1",
                        EXPORT_LOCKED="1" if EXPORT_KEY else "0",
