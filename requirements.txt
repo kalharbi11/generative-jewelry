@@ -1,0 +1,11 @@
+# Python packages for the Generative Jewelry project.
+#
+# rock_ring.py and server.py need nothing beyond the standard library
+# (on the server they run on PyPy 3.12, installed by setup.sh).
+# desert_ring.py, design_worker.py, rock_field.py, cnc_relief.py and
+# rockfield_server.py need numpy. On the Ubuntu server it comes from apt
+# (python3-numpy, installed by setup.sh); on your own computer:
+#     pip install -r requirements.txt
+numpy>=2.0
+# optional: rock_field.py uses scipy.ndimage when present (faster), not required
+# scipy>=1.11
