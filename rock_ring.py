@@ -1731,7 +1731,14 @@ def generate(raw_params=None, cache=None):
     B = _cached(cache, "base", kb, lambda: build_base(P))
     kf = kb + _key(P, FORM_KEYS)
     D = _cached(cache, "form", kf, lambda: build_organic(P, B))
-    OX, OY = _cached(cache, "cuts", kf + _key(P, CUT_KEYS), lambda: build_cuts(P, B, D))
+    if CUT_MODE == "boolean":
+        # the cuts are real 3D wedges subtracted later (cut_worker.py, manifold3d):
+        # the grid stays uncut, only the plan travels
+        OX = OY = [0.0] * B["NV"]
+        cutters = _cached(cache, "cutplan", kf + _key(P, CUT_KEYS), lambda: cut_plan(P, B, D))
+    else:
+        OX, OY = _cached(cache, "cuts", kf + _key(P, CUT_KEYS), lambda: build_cuts(P, B, D))
+        cutters = None
 
     nt, M, NV = B["nt"], B["M"], B["NV"]
     sec = B["sec"]
@@ -1832,7 +1839,142 @@ def generate(raw_params=None, cache=None):
     return dict(verts=verts, faces=faces, thick=thick, D=Dfin, report="\n".join(lines),
                 width=(width_min, width_max), max_wall=t_max, inner_diameter=ID,
                 min_wall=min_c[0], min_any=min_any[0], volume=vol, params=P, nt=nt, M=M,
-                split=split)
+                split=split, cutters=cutters, core=core_tube(P, B) if cutters else None)
+
+
+# ---------------------------------------------------------------------------
+# BOOLEAN CUTS: each chisel cut is a convex 3D wedge (an intersection of
+# planes). cut_worker.py (manifold3d) subtracts them from the uncut ring, after
+# removing the protected core from them, so faces are exactly flat, edges are
+# exactly straight at any angle, a cut may run out through any side, and no cut
+# can reach the core (wall thickness floors hold by construction).
+# ---------------------------------------------------------------------------
+CUT_MODE = "boolean"   # "boolean" (needs cut_worker.py + manifold3d) or "grid" (old slice-by-slice cuts)
+CORE_MARGIN = 0.02     # mm of extra metal kept around the protected core
+
+
+def cut_planes(P, C, open_sides=()):
+    """the planes of one cut wedge, as (nx, ny, nz, o) with the wedge = {n.x <= o}.
+    open_sides: walls moved out past the band edge (0 = +stroke end, 1 = -stroke end,
+    2 = +side, 3 = -side), so the cut runs straight out through the edge there."""
+    ta = math.tan(math.radians(lerp(60.0, 6.0, clamp(P["cut_stop"], 0.0, 1.0))))
+    p0, n0, sd, u, O, nc = C["p0"], C["n0"], C["s"], C["u"], C["O"], C["nc"]
+    L, W, tp = C["L"], C["W"], C["taper"]
+    hw0 = 0.5 * W * (1.0 - 0.5 * tp)
+    kk = W * tp / (2.0 * L)
+    raw = [((-nc[0], -nc[1], -nc[2]), -v_dot(nc, O))]             # chisel face
+    for (N, extra) in (((sd[0] - ta * n0[0], sd[1] - ta * n0[1], sd[2] - ta * n0[2]), 0.5 * L),
+                       ((-sd[0] - ta * n0[0], -sd[1] - ta * n0[1], -sd[2] - ta * n0[2]), 0.5 * L),
+                       ((u[0] - kk * sd[0] - ta * n0[0], u[1] - kk * sd[1] - ta * n0[1],
+                         u[2] - kk * sd[2] - ta * n0[2]), hw0),
+                       ((-u[0] - kk * sd[0] - ta * n0[0], -u[1] - kk * sd[1] - ta * n0[1],
+                         -u[2] - kk * sd[2] - ta * n0[2]), hw0)):
+        raw.append((N, v_dot(N, p0) + extra))
+    out = []
+    for q, (N, o) in enumerate(raw):
+        l = math.sqrt(N[0] * N[0] + N[1] * N[1] + N[2] * N[2])
+        if q > 0 and (q - 1) in open_sides:
+            o += (FIN_MIN + 2.5) * l      # move that wall out past the edge of the band
+        out.append((N[0] / l, N[1] / l, N[2] / l, o / l))
+    # cap: a plane a little above the surface, so hulls of neighbouring cuts stay local
+    cap = (n0[0], n0[1], n0[2], v_dot(n0, p0) + CUT_CAP)
+    return dict(planes=out, cap=cap, center=tuple(p0), reach=float(C["L"] + C["W"] + 4.0 * C["depth"] + 4.0))
+
+
+CUT_CAP = 1.5          # mm above the cut point that a merged pair of cuts reaches
+FIN_MIN = 1.0          # mm: a cut that stops closer than this to a band edge runs out through it
+                       # instead, and two cuts closer than cut_merge are merged (no thin fins)
+
+
+def _open_sides(P, B, D, C):
+    """which walls of a cut leave a fin thinner than FIN_MIN against the edge of
+    the band: beyond them the surface turns away (the side face) or ends"""
+    nt, M = B["nt"], B["M"]
+    p0, n0, sd, u = C["p0"], C["n0"], C["s"], C["u"]
+    tp = C["taper"]
+    ext = (0.5 * C["L"], 0.5 * C["L"], 0.5 * C["W"] * (1.0 - 0.5 * tp), 0.5 * C["W"] * (1.0 - 0.5 * tp))
+    dirs = (sd, (-sd[0], -sd[1], -sd[2]), u, (-u[0], -u[1], -u[2]))
+    i0 = C["k0"] // M
+    fin = FIN_MIN * P.get("_kf", 1.0)
+    w = min(nt // 2 - 1, int((max(ext) + fin + 1.0) / (B["R_in"] * B["dth"])) + 2)
+    cand = []
+    for di in range(-w, w + 1):
+        base = ((i0 + di) % nt) * M
+        for j in range(M):
+            k = base + j
+            cand.append((k, _p3(B, D, k)))
+    opened = []
+    for q in range(4):
+        h, e = dirs[q], ext[q]
+        for t in (0.25, 0.5, 0.75, 1.0):
+            qx, qy, qz = (p0[0] + (e + t * fin) * h[0], p0[1] + (e + t * fin) * h[1], p0[2] + (e + t * fin) * h[2])
+            best, bk = 1e18, -1
+            for k, pp in cand:
+                d2 = (pp[0] - qx) ** 2 + (pp[1] - qy) ** 2 + (pp[2] - qz) ** 2
+                if d2 < best:
+                    best, bk = d2, k
+            if best > 1.0 or v_dot(_n3(B, bk), n0) < 0.35:          # fell off / round the edge
+                opened.append(q)
+                break
+    return tuple(opened)
+
+
+def _cut_pairs(specs, merge):
+    """pairs of cuts that almost touch (they would leave a thin fin between them)"""
+    pairs = []
+    n = len(specs)
+    for a in range(n):
+        for b in range(a + 1, n):
+            A, Bc = specs[a], specs[b]
+            nn = v_norm((A["n0"][0] + Bc["n0"][0], A["n0"][1] + Bc["n0"][1], A["n0"][2] + Bc["n0"][2]))
+            d = (Bc["p0"][0] - A["p0"][0], Bc["p0"][1] - A["p0"][1], Bc["p0"][2] - A["p0"][2])
+            dn = v_dot(d, nn)
+            dt = (d[0] - dn * nn[0], d[1] - dn * nn[1], d[2] - dn * nn[2])
+            dist = math.sqrt(v_dot(dt, dt))
+            if dist < 1e-6:
+                continue
+            dirv = (dt[0] / dist, dt[1] / dist, dt[2] / dist)
+
+            def ext(C):
+                return abs(v_dot(dirv, C["s"])) * 0.5 * C["L"] + abs(v_dot(dirv, C["u"])) * 0.5 * C["W"]
+            gap = dist - ext(A) - ext(Bc)
+            if -0.6 * min(ext(A), ext(Bc)) <= gap < merge:
+                pairs.append((a, b))
+    return pairs
+
+
+def cut_plan(P, B, D):
+    """the same cuts the grid version makes, as wedges"""
+    I = P["form_intensity"]
+    nc = int(round(P["cut_count"]))
+    if nc <= 0 or P["cut_depth"] <= 0 or I <= 0:
+        return None                   # no cuts: the plain grid ring is final
+    rng = Rng(P["cut_seed"] + 1000 * P["master_seed"] + 7)
+    smp = _weights(B, P["cut_top_bias"], outward=1.0)
+    Z = [0.0] * B["NV"]
+    specs = [_cut_spec(P, B, D, Z, Z, rng, smp) for _ in range(nc)]
+    # cuts that almost touch get a bridge cut between them (no thin fin left)
+    specs += _cut_bridges(specs, P["cut_merge"])
+    wedges = [cut_planes(P, C, _open_sides(P, B, D, C)) for C in specs]
+    return dict(wedges=wedges, hulls=[])
+
+
+def core_tube(P, B, mc=24):
+    """the protected core (rounded box in every section, grown by CORE_MARGIN)
+    as an nt x mc grid of 3D points, closed around the ring"""
+    R_in, pts = B["R_in"], []
+    per_corner = mc // 4
+    for S in B["sec"]:
+        cx, hx, hy = S["cx"], S["hx"] + CORE_MARGIN, S["hy"] + CORE_MARGIN
+        rr = S["rr"] + CORE_MARGIN
+        for q, (sx, sy, a0) in enumerate(((1, 1, 0.0), (-1, 1, 0.5 * math.pi), (-1, -1, math.pi), (1, -1, 1.5 * math.pi))):
+            ccx, ccy = cx + sx * (hx - rr), sy * (hy - rr)
+            for t in range(per_corner):
+                a = a0 + 0.5 * math.pi * t / (per_corner - 1)
+                x, y = ccx + rr * math.cos(a), ccy + rr * math.sin(a)
+                r = R_in + x
+                pts.append((r * S["c"], y + S["zc"], r * S["s"]))
+    return dict(nt=B["nt"], mc=4 * per_corner, verts=pts)
 
 
 SPLIT_MARGIN = 0.02   # only leave the default diagonal when the fold is clearly on the other one

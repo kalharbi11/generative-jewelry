@@ -326,6 +326,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js';
 import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js';
 
@@ -452,6 +453,7 @@ const LOOK = {
   wave: 0.035,          // gentle hand-finish unevenness (0 = machine perfect)
   waveScale: 1.4,       // per mm: lower = broader undulation
   roughVar: 0.25,       // patchiness of the satin
+  creaseAngle: 30,      // degrees: sharper folds than this render as crisp edges (boolean cuts)
   brushed: 0,           // directional brushing (off: it smears on walls facing along the band)
   brushAngle: Math.PI / 2,   // direction the highlights stretch (0 = around the band)
   shadow: 0.55,         // floor shadow strength (0 = off)
@@ -580,6 +582,7 @@ let gridKey = '', framed = false;
 function setMesh(buf) {
   const head = new Int32Array(buf, 0, 3);
   if (head[0] === -2) return setIndexed(buf, head[1], head[2]);
+  if (head[0] === -3) return setTris(buf, head[1], head[2]);
   const nt = head[0], M = head[1], flip = head[2] & 1;
   const pos = new Float32Array(buf, 12, nt * M * 3);
   // optional: one bit per quad saying which diagonal to split it along
@@ -611,6 +614,7 @@ function setMesh(buf) {
   geom.computeVertexNormals();
   shadeCavities();
   geom.computeBoundingSphere();
+  showGeom(false);
   bakeShadow();
   if (!framed) { frame(); framed = true; }
 }
@@ -750,6 +754,30 @@ function bakeShadow() {
 }
 
 // indexed quad mesh (desert): int32 -2, nv, nq, float32 xyz * nv, uint32 quad * nq
+// Rock with boolean cuts: indexed triangles (int32 -3, nv, nt, float32 xyz, uint32 tri).
+// Cut faces are exactly flat, so the shading keeps edges sharper than
+// LOOK.creaseAngle crisp instead of smoothing across them.
+function setTris(buf, nv, nt) {
+  const pos = new Float32Array(buf, 12, nv * 3);
+  const tri = new Uint32Array(buf, 12 + nv * 12, nt * 3);
+  gridKey = '';
+  geom.setIndex(new THREE.BufferAttribute(tri, 1));
+  geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geom.deleteAttribute('normal');
+  geom.computeVertexNormals();
+  shadeCavities();
+  geom.computeBoundingSphere();
+  showGeom(true);
+  bakeShadow();
+  if (!framed) { frame(); framed = true; }
+}
+
+function showGeom(sharp) {
+  const old = ringMesh.geometry;
+  ringMesh.geometry = sharp ? toCreasedNormals(geom, LOOK.creaseAngle * Math.PI / 180) : geom;
+  if (old !== geom && old !== ringMesh.geometry) old.dispose();
+}
+
 function setIndexed(buf, nv, nq) {
   const pos = new Float32Array(buf, 12, nv * 3);
   const quads = new Uint32Array(buf, 12 + nv * 12, nq * 4);
@@ -765,6 +793,7 @@ function setIndexed(buf, nv, nq) {
   geom.computeVertexNormals();
   shadeCavities();
   geom.computeBoundingSphere();
+  showGeom(false);
   bakeShadow();
   if (!framed) { frame(); framed = true; }
 }

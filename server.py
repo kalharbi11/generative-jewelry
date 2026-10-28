@@ -162,6 +162,88 @@ except Exception as _e:   # e.g. no numpy under PyPy: run it in a helper process
         DESIGN_ERR["desert"] = "%s: %s (helper with %s: %s)" % (type(_e).__name__, _e, DESIGN_PYTHON, _e2)
 
 
+class CutHelper(object):
+    """cut_worker.py in a helper process (regular Python + manifold3d): subtracts
+    Rock's chisel cuts as real 3D booleans. If it can't start, Rock falls back to
+    the old slice-by-slice cuts (rock_ring.CUT_MODE = "grid")."""
+
+    def __init__(self, python):
+        self.python = python
+        self.lock = threading.Lock()
+        self.proc = None
+        self.bodies = []            # body keys the helper holds (newest last)
+        self._spawn()
+
+    def _spawn(self):
+        p = subprocess.Popen([self.python, "-u", os.path.join(HERE, "cut_worker.py")],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=HERE)
+        head, _ = WorkerDesign._read(p)
+        if not head.get("ok"):
+            p.kill()
+            raise RuntimeError(head.get("error") or "cut helper failed to start")
+        self.proc, self.bodies = p, []
+
+    def cut(self, out, kind, body_key):
+        """the grid ring + its cut plan -> (bytes, volume mm3, triangles)"""
+        with self.lock:
+            for attempt in (0, 1):
+                try:
+                    if self.proc is None or self.proc.poll() is not None:
+                        self._spawn()
+                    send_body = body_key not in self.bodies
+                    req = {"cmd": "cut", "kind": kind, "body_key": body_key, "cutters": out["cutters"]}
+                    payload = b""
+                    if send_body:
+                        payload = cut_payload(out)
+                        req.update(nv=len(out["verts"]), nf=2 * len(out["faces"]),
+                                   core_nt=out["core"]["nt"], core_mc=out["core"]["mc"])
+                    req["len"] = len(payload)
+                    self.proc.stdin.write(json.dumps(req).encode("utf-8") + b"\n" + payload)
+                    self.proc.stdin.flush()
+                    head, data = WorkerDesign._read(self.proc)
+                    if head.get("error") == "need_body":
+                        self.bodies = []
+                        continue
+                    if not head.get("ok"):
+                        raise RuntimeError(head.get("error"))
+                    if send_body:
+                        self.bodies = (self.bodies + [body_key])[-2:]
+                    return data, head["volume"], head["tris"]
+                except (OSError, ValueError):
+                    if self.proc is not None:
+                        self.proc.kill()
+                    self.proc = None
+                    if attempt:
+                        raise
+            raise RuntimeError("cut helper lost the body twice")
+
+
+def cut_payload(out):
+    """grid ring as triangles (same diagonals as the page) + the core tube"""
+    tris = array.array("I")
+    sp = out.get("split") or [0] * len(out["faces"])
+    for (a, b, c, d), s_ in zip(out["faces"], sp):
+        if s_:
+            tris.extend((a, b, d, b, c, d))
+        else:
+            tris.extend((a, b, c, a, c, d))
+    pos = array.array("f", [c for v in out["verts"] for c in v])
+    core = array.array("f", [c for v in out["core"]["verts"] for c in v])
+    if sys.byteorder != "little":
+        for a_ in (tris, pos, core):
+            a_.byteswap()
+    return pos.tobytes() + tris.tobytes() + core.tobytes()
+
+
+CUTS = None
+if getattr(rock_ring, "CUT_MODE", "grid") == "boolean":
+    try:
+        CUTS = CutHelper(DESIGN_PYTHON)
+    except Exception as _e:
+        print("cut helper off (%s): Rock uses the old grid cuts" % _e)
+        rock_ring.CUT_MODE = "grid"
+
+
 def design_of(name):
     name = str(name or "rock").lower()
     if name in DESIGNS:
@@ -181,7 +263,9 @@ EXPORT_KEY = os.environ.get("EXPORT_KEY", "")   # see the note at the top
 # mesh quality (fixed, not a customer control): 0 preview 0.32 mm, 1 standard 0.20 mm.
 # PyPy solves quality 1 in ~0.2 s, faster than CPython does quality 0, so use it there.
 QUALITY = {
-    "rock": 1 if sys.implementation.name == "pypy" else 0,
+    # with boolean cuts the grid only carries the soft rock body (cut edges are
+    # exact at any grid size), so the coarse grid is enough and much faster
+    "rock": 0 if getattr(rock_ring, "CUT_MODE", "grid") == "boolean" or sys.implementation.name != "pypy" else 1,
     "desert": 0,          # 0.17 mm voxels, ~1-2 s per change (numpy)
 }
 
@@ -257,6 +341,19 @@ def build_body(mod, args, stages, kind):
     out, info = mod.build_ring(cache=stages, **args)
     if out is None:
         return None, info, 0
+    if out.get("cutters") is not None and CUTS is not None:
+        # Rock with boolean cuts: the helper subtracts them (exact flat faces)
+        P = out["params"]
+        body_key = "%s|%s" % (id(stages), "|".join("%s=%s" % (k, v) for k, v in sorted(args.items())
+                                                   if not k.startswith("cuts")))
+        body, vol, ntris = CUTS.cut(out, "stl" if kind == "stl" else "mesh", body_key)
+        cm3 = vol / 1000.0
+        info["weight_g"] = {"silver925": round(cm3 * rock_ring.DENS_SILVER, 2),
+                            "gold14k": round(cm3 * rock_ring.DENS_14K, 2),
+                            "gold18k": round(cm3 * rock_ring.DENS_18K, 2)}
+        info["cuts"] = "boolean"
+        info.pop("resolved", None)
+        return body, info, ntris // 2
     if kind == "mesh":
         body = mesh_bytes(out)
     else:
