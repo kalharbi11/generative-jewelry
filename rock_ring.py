@@ -1048,7 +1048,9 @@ def form_shards(P, B, D):
     wl = Worley(P["shard_seed"] + 1000 * P["master_seed"] + 9)
     isz = 1.0 / max(P["shard_size"], 0.2)
     # border blend never narrower than ~2 grid cells (anti-aliasing)
-    bl = max(P["shard_blend"] * 0.5, 2.0 * P["resolution"] * isz)
+    # border blend: a fixed width in mm (not tied to the grid), so shards are as
+    # crisp in the live view as in the STL
+    bl = max(P["shard_blend"] * 0.5, SHARD_EDGE_MM * isz)
 
     def cellh(c, x, y, z):
         if c[6] >= cov:
@@ -1875,12 +1877,14 @@ def cut_planes(P, C, open_sides=()):
         l = math.sqrt(N[0] * N[0] + N[1] * N[1] + N[2] * N[2])
         if q > 0 and (q - 1) in open_sides:
             o += (FIN_MIN + 2.5) * l      # move that wall out past the edge of the band
-        out.append((N[0] / l, N[1] / l, N[2] / l, o / l))
+        out.append([N[0] / l, N[1] / l, N[2] / l, o / l])
     # cap: a plane a little above the surface, so hulls of neighbouring cuts stay local
     cap = (n0[0], n0[1], n0[2], v_dot(n0, p0) + CUT_CAP)
     return dict(planes=out, cap=cap, center=tuple(p0), reach=float(C["L"] + C["W"] + 4.0 * C["depth"] + 4.0))
 
 
+SHARD_EDGE_MM = 0.25     # narrowest shard border blend (mm): lower = crisper chips
+CUT_FLOOR_MARGIN = 0.15  # mm of metal always left between a chisel floor and the core
 CUT_CAP = 1.5          # mm above the cut point that a merged pair of cuts reaches
 FIN_MIN = 1.0          # mm: a cut that stops closer than this to a band edge runs out through it
                        # instead, and two cuts closer than cut_merge are merged (no thin fins)
@@ -1956,6 +1960,28 @@ def cut_plan(P, B, D):
     # cuts that almost touch get a bridge cut between them (no thin fin left)
     specs += _cut_bridges(specs, P["cut_merge"])
     wedges = [cut_planes(P, C, _open_sides(P, B, D, C)) for C in specs]
+    # keep every chisel floor above the protected core: a cut that would reach
+    # it gets shallower, so the smooth core surface never shows inside a cut
+    core = core_tube(P, B)["verts"]
+    for w in wedges:
+        nx, ny, nz, o = w["planes"][0]               # floor: cut = {-nc.x <= -nc.O}
+        walls = w["planes"][1:]
+        need = -o
+        cx, cy, cz = w["center"]
+        rr = w["reach"] ** 2
+        for (x, y, z) in core:
+            if (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 > rr:
+                continue
+            ok = True
+            for (ax, ay, az, ao) in walls:
+                if ax * x + ay * y + az * z > ao:
+                    ok = False
+                    break
+            if ok:
+                v = -(nx * x + ny * y + nz * z) + CUT_FLOOR_MARGIN   # nc.x + margin
+                if v > need:
+                    need = v
+        w["planes"][0] = (nx, ny, nz, -need)
     return dict(wedges=wedges, hulls=[])
 
 
@@ -2128,7 +2154,7 @@ def map_controls(form=50, cuts=50, flow=50, mass=50, shards=50,
     P["shard_depth"] = 0.15 + 0.45 * t["shards"]
     P["shard_coverage"] = 0.35 + 0.35 * t["shards"]
     P["shard_size"] = (3.0 - 1.0 * t["shards"]) * kf
-    P["shard_blend"] = 0.18 - 0.1 * t["shards"]
+    P["shard_blend"] = 0.12 - 0.08 * t["shards"]
     return P, c
 
 

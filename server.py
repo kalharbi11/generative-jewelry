@@ -151,7 +151,9 @@ DESIGNS = {"rock": rock_ring}
 DESIGN_ORDER = ["rock", "desert"]
 DESIGN_LABEL = {"rock": "Rock", "desert": "Desert"}
 DESIGN_ERR = {}
-DESIGN_PYTHON = os.environ.get("DESIGN_PYTHON", "python3")   # regular Python with numpy
+# regular Python with numpy (+ manifold3d): on PyPy use "python3"; on regular
+# Python use this same interpreter (on Windows "python3" can be a different one)
+DESIGN_PYTHON = os.environ.get("DESIGN_PYTHON") or ("python3" if sys.implementation.name == "pypy" else sys.executable)
 try:
     import desert_ring  # noqa: E402
     DESIGNS["desert"] = desert_ring

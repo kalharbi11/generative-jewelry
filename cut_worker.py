@@ -90,17 +90,64 @@ def apply_cuts(ring, core, plan):
     return ring - cut
 
 
-def mesh_bytes(M):
+# ---- finishing the cut surfaces (real geometry, so it is in the STL too) ----
+REFINE_MM = 0.3       # cut faces are split into triangles about this size (texture and shading need it)
+EDGE_SOFT = 2         # smoothing passes on cut edges only: a slight round-over, not a razor edge
+WAVE_MM = 0.03        # faint unevenness of a hand-driven chisel on the cut faces (0 = machine flat)
+WAVE_LEN = 0.9        # mm, size of that unevenness
+
+
+def _smooth_noise(P):
+    """smooth 3D noise vector field (sum of random sine waves), deterministic"""
+    rng = np.random.default_rng(7)
+    out = np.zeros_like(P)
+    for octave, amp in ((1.0, 1.0), (2.1, 0.45)):
+        for c in range(3):
+            dirs = rng.normal(size=(4, 3))
+            dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+            ph = rng.uniform(0, 2 * np.pi, 4)
+            out[:, c] += amp * np.sin(P @ dirs.T * (2 * np.pi * octave / WAVE_LEN) + ph).sum(1) / 2.0
+    return out
+
+
+def finish(M, ring_id):
+    """M -> (V, T): refine the cut faces, soften cut edges slightly, add chisel waviness.
+    Only vertices on cut faces (and the rim where they meet the ring) move."""
+    M = M.refine_to_length(REFINE_MM)
     m = M.to_mesh()
-    V = np.ascontiguousarray(np.asarray(m.vert_properties)[:, :3], "<f4")
-    T = np.ascontiguousarray(np.asarray(m.tri_verts), "<u4")
+    V = np.array(m.vert_properties[:, :3], np.float64)
+    T = np.asarray(m.tri_verts, np.int64)
+    run_idx = np.asarray(m.run_index, np.int64) // 3
+    run_id = np.asarray(m.run_original_id)
+    cut_tri = np.zeros(len(T), bool)
+    for r in range(len(run_id)):
+        if run_id[r] != ring_id:
+            cut_tri[run_idx[r]:run_idx[r + 1]] = True
+    if not cut_tri.any():
+        return V.astype("<f4"), T.astype("<u4")
+    cutv = np.zeros(len(V), bool)
+    cutv[T[cut_tri].ravel()] = True
+    E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    E = np.concatenate([E, E[:, ::-1]])
+    act = cutv.copy()
+    act[E[cutv[E[:, 0]], 1]] = True                    # plus the ring vertices touching a cut
+    deg = np.bincount(E[:, 0], minlength=len(V)).astype(np.float64)[:, None]
+    w = act[:, None].astype(np.float64)
+    for _ in range(EDGE_SOFT):
+        for lam in (0.5, -0.53):                        # Taubin: rounds edges without shrinking
+            nb = V[E[:, 1]]                             # sum of neighbours (bincount is ~10x add.at)
+            avg = np.stack([np.bincount(E[:, 0], nb[:, c], len(V)) for c in range(3)], 1)
+            V = V + lam * w * (avg / np.maximum(deg, 1) - V)
+    if WAVE_MM > 0:
+        V[cutv] += WAVE_MM * _smooth_noise(V[cutv])
+    return V.astype("<f4"), T.astype("<u4")
+
+
+def mesh_bytes(V, T):
     return struct.pack("<iii", -3, len(V), len(T)) + V.tobytes() + T.tobytes(), len(T)
 
 
-def stl_bytes(M):
-    m = M.to_mesh()
-    V = np.asarray(m.vert_properties)[:, :3].astype("<f4")
-    T = np.asarray(m.tri_verts)
+def stl_bytes(V, T):
     P = V[T]                                             # (n, 3, 3)
     N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
     N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
@@ -121,7 +168,8 @@ def handle(req, body):
         o += nf * 12
         core = solid(np.frombuffer(body, "<f4", cnt * cmc * 3, o).reshape(-1, 3),
                      grid_tris(cnt, cmc)) if cnt else None
-        bodies = (solid(V, F), core)
+        ring = solid(V, F).as_original()        # tag its faces, to tell them from cut faces later
+        bodies = (ring, core)
         if key:
             BODIES.pop(key, None)
             BODIES[key] = bodies
@@ -132,8 +180,11 @@ def handle(req, body):
     else:
         return {"ok": False, "error": "need_body"}, b""
     M = apply_cuts(bodies[0], bodies[1], req.get("cutters"))
-    out, n = (stl_bytes if req.get("kind") == "stl" else mesh_bytes)(M)
-    return {"ok": True, "volume": M.volume(), "tris": n}, out
+    V, T = finish(M, bodies[0].original_id())
+    out, n = (stl_bytes if req.get("kind") == "stl" else mesh_bytes)(V, T)
+    P_ = V[T].astype(np.float64)                        # volume after finishing (for the weight)
+    vol = float(np.einsum("ij,ij->i", P_[:, 0], np.cross(P_[:, 1], P_[:, 2])).sum() / 6.0)
+    return {"ok": True, "volume": abs(vol), "tris": n}, out
 
 
 def main():
