@@ -41,7 +41,7 @@ esac
 say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq curl ca-certificates bzip2 git ufw python3 python3-numpy >/dev/null
+apt-get install -y -qq curl ca-certificates bzip2 git ufw python3 python3-numpy python3-venv >/dev/null
 python3 -c 'import numpy; print("numpy", numpy.__version__, "for", __import__("sys").executable)'
 
 say "Swap"
@@ -93,6 +93,24 @@ if [ ! -f "$ENV_FILE" ]; then
   chmod 640 "$ENV_FILE"; chown root:ring "$ENV_FILE"
 fi
 KEY="$(sed -n 's/^EXPORT_KEY=//p' "$ENV_FILE")"
+
+say "Python packages for the numpy helpers"
+# Desert and Rock Field run on regular python3 (never PyPy). Extra packages from
+# requirements.txt (e.g. manifold3d) go into a venv that also sees the apt numpy,
+# because Ubuntu blocks pip on the system Python. A failure here is a warning:
+# the site keeps running on plain python3.
+VENV=/opt/ring-venv
+if [ ! -x "$VENV/bin/python" ]; then
+  python3 -m venv --system-site-packages "$VENV" || echo "WARNING: could not create $VENV"
+fi
+if [ -x "$VENV/bin/pip" ] && "$VENV/bin/pip" install -q --disable-pip-version-check -r "$APP/requirements.txt" \
+   && "$VENV/bin/python" -c 'import numpy'; then
+  "$VENV/bin/pip" list --disable-pip-version-check 2>/dev/null | grep -iE '^(numpy|manifold3d|scipy) ' || true
+  grep -q '^DESIGN_PYTHON=' "$ENV_FILE" || echo "DESIGN_PYTHON=$VENV/bin/python" >> "$ENV_FILE"
+  echo "helpers use: $(sed -n 's/^DESIGN_PYTHON=//p' "$ENV_FILE")"
+else
+  echo "WARNING: installing requirements.txt failed; helpers stay on $(sed -n 's/^DESIGN_PYTHON=//p' "$ENV_FILE" | grep . || echo python3)"
+fi
 
 say "Ring server service"
 cat > /etc/systemd/system/ring.service <<EOF
