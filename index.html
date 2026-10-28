@@ -366,9 +366,7 @@ const META = {
   flow:   { label: 'Flow',   ends: ['still', 'drift'],
             word: (t, k) => 'Sway ' + ((0.15 + 0.75 * t) * k).toFixed(1) + '\u00a0mm' },
   mass:   { label: 'Mass',   ends: ['fine', 'heavy'],
-            // 0-50: top wall 2.9 -> 3.7 mm; 50-100: the top squares off (top_square 0 -> 1)
-            word: (t, k, kt) => t <= 0.5 ? 'Wall ' + ((2.9 + 1.6 * t) * kt).toFixed(1) + '\u00a0mm'
-                                         : 'Square\u00a0top ' + Math.round((t - 0.5) * 200) + '%' },
+            word: (t, k, kt) => 'Wall ' + ((2.9 + 0.8 * t) * kt).toFixed(1) + '\u00a0mm' },
   shards: { label: 'Shards', ends: ['clean', 'shattered'],
             word: t => Math.round(35 + 35 * t) + '%\u00a0chipped' },
  },
@@ -438,24 +436,21 @@ renderer.setClearColor(0x000000, 0);           // the CSS plate colour shows thr
 const LOOK = {
   exposure: 1.0,        // overall brightness (was 1.0 with Neutral)
   envIntensity: 1.2,    // studio reflections (softboxes in a darker room)
-  keyLight: 1.35,       // hard top-left light for crisp highlights on the facets
+  keyLight: 1.6,        // hard top-left light for crisp highlights on the facets
   color: 0xdedad3,      // silver tint (lower = darker metal)
-  roughness: 0.42,      // the matte body (satin / sandblast)
-  polish: 0.36,         // roughness on rubbed high points: lightly polished satin, not mirror
-  polishBrush: 0.24,    // fine brush lines on the rubbed areas (0 = smooth)
-  satin: 0.3,           // fine satin grain on the rubbed high points (much finer than the cast grain)
-  satinScale: 45,       // per mm (45 ~ 0.02 mm): reads as a soft sheen rather than bumps
-  hiddenRough: 0.12,    // grain too small to draw at this zoom roughens the metal instead of vanishing
-  crease: 30,           // degrees, Rock only: edges sharper than this shade crisp (chisel cuts); 0 = all smooth
+  roughness: 0.44,      // the matte body (satin / sandblast)
+  polish: 0.3,          // roughness on rubbed high points: satin, not mirror
   polishDepth: 0.08,    // mm a ridge must stand out to be fully polished
   polishSpread: 14,     // extra smoothing for the broad pass: larger = pad sees bigger bumps
   polishReach: 0.02,    // mm above the broad average where the pad starts (lower = reaches further down)
-  grain: 0.45,          // sandblast sparkle on flat areas (0 = off)
-  grainScale: 16,       // per mm: higher = finer grain (16 ~ 0.06 mm)
+  grain: 0.26,          // fine cast texture on the outer surface (0 = off)
+  polishGrain: 0.35,    // how much of that texture the polished high spots keep (0 = smooth)
+  sparkle: 0.35,        // tiny glints: the satin reflects unevenly at the finest scale
+  grainScale: 24,       // per mm: higher = finer grain (24 ~ 0.04 mm)
   wave: 0.035,          // gentle hand-finish unevenness (0 = machine perfect)
   waveScale: 1.4,       // per mm: lower = broader undulation
   roughVar: 0.25,       // patchiness of the satin
-  brushed: 0.15,        // 0 = plain satin, 1 = strongly brushed around the band (high = smeared walls)
+  brushed: 0,           // directional brushing (off: it smears on walls facing along the band)
   brushAngle: Math.PI / 2,   // direction the highlights stretch (0 = around the band)
   shadow: 0.55,         // floor shadow strength (0 = off)
   shadowBlur: 2.4,      // floor shadow softness
@@ -508,7 +503,7 @@ scene.add(camera);
 
 const silver = new THREE.MeshPhysicalMaterial({
   color: LOOK.color, metalness: 1.0, roughness: LOOK.roughness, vertexColors: true,
-  anisotropy: LOOK.brushed, anisotropyRotation: LOOK.brushAngle,
+  ...(LOOK.brushed > 0 ? { anisotropy: LOOK.brushed, anisotropyRotation: LOOK.brushAngle } : {}),
 });
 // Cast-silver finish, all in the shader (the mesh is never changed):
 //  - sandblast grain: tiny bumps that sparkle on the flat areas, fading out
@@ -522,8 +517,7 @@ const FIN = {
   uGrain: { value: LOOK.grain }, uGrainScale: { value: LOOK.grainScale },
   uWave: { value: LOOK.wave }, uWaveScale: { value: LOOK.waveScale },
   uPolish: { value: LOOK.polish }, uRoughVar: { value: LOOK.roughVar },
-  uBrush: { value: LOOK.polishBrush },
-  uSatin: { value: LOOK.satin }, uSatinScale: { value: LOOK.satinScale }, uHidden: { value: LOOK.hiddenRough },
+  uPolishGrain: { value: LOOK.polishGrain }, uSparkle: { value: LOOK.sparkle },
 };
 silver.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, FIN);
@@ -533,7 +527,7 @@ silver.onBeforeCompile = sh => {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
 varying float vWear; varying vec3 vObj;
-uniform mat3 uNM; uniform float uGrain, uGrainScale, uWave, uWaveScale, uPolish, uRoughVar, uBrush, uSatin, uSatinScale, uHidden;
+uniform mat3 uNM; uniform float uGrain, uGrainScale, uWave, uWaveScale, uPolish, uRoughVar, uPolishGrain, uSparkle;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -548,25 +542,25 @@ vec3 vg(vec3 x) {
 roughnessFactor *= 1.0 + uRoughVar * (vn(vObj * 2.3) - 0.5) * 2.0;
 roughnessFactor = mix(roughnessFactor, uPolish, vWear);
 {
-  float px = length(fwidth(vObj));
-  float lostCast = smoothstep(1.0, 2.2, px * uGrainScale) * uGrain * (1.0 - vWear);
-  float lostSatin = smoothstep(0.6, 1.6, px * uSatinScale) * uSatin * vWear;
-  roughnessFactor = min(roughnessFactor + uHidden * (lostCast + lostSatin), 0.8);
+  float px = length(fwidth(vObj));                                  // mm per pixel here
+  float vis = 1.0 - smoothstep(1.0, 2.2, px * uGrainScale);         // is the texture bigger than a pixel?
+  float amt = uGrain * mix(1.0, uPolishGrain, vWear);
+  // glints: neighbouring grains reflect a little differently
+  roughnessFactor *= 1.0 + uSparkle * (vn(vObj * uGrainScale * 1.9) - 0.5) * 2.0 * vis;
+  // texture too fine to draw still scatters light: fold it into the roughness
+  roughnessFactor = min(1.0, roughnessFactor + 0.22 * amt * (1.0 - vis));
 }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
+  // solid (3D) texture in the ring's own millimetres: no UV mapping, so it is
+  // the same on every face and angle and cannot stretch
   float px = length(fwidth(vObj));                                  // mm per pixel here
   float fade = 1.0 - smoothstep(1.0, 2.2, px * uGrainScale);        // grain smaller than a pixel: drop it
-  vec3 gObj = vg(vObj * uWaveScale) * uWave + vg(vObj * uGrainScale) * (uGrain * fade * (1.0 - vWear));
-  // satin on the rubbed high points: a much finer grain, so they read lightly polished, not smooth plastic
-  float sFade = 1.0 - smoothstep(0.6, 1.6, px * uSatinScale);
-  gObj += vg(vObj * uSatinScale + 3.7) * (uSatin * 0.6 * vWear * sFade);
-  // brush lines on the rubbed areas: fine scratches running around the band
-  // (made from height and radius only, so there is no seam anywhere)
-  float r = max(length(vObj.xz), 1e-3);
-  vec3 bq = vec3(vObj.y * 28.0 + 1.6 * vn(vObj * 1.3), r * 28.0, 0.5);
-  vec3 bg = vg(bq) * (uBrush * vWear * (1.0 - smoothstep(0.8, 2.0, px * 28.0)));
-  gObj += vec3(bg.y * vObj.x / r, bg.x, bg.y * vObj.z / r);
+  float fade2 = 1.0 - smoothstep(1.0, 2.2, px * uGrainScale * 2.3);
+  float amt = uGrain * mix(1.0, uPolishGrain, vWear);
+  vec3 gObj = vg(vObj * uWaveScale) * uWave
+            + vg(vObj * uGrainScale) * (amt * fade)                 // cast grain
+            + vg(vObj * uGrainScale * 2.3 + 17.0) * (0.45 * amt * fade2);   // finer layer on top
   vec3 gV = uNM * gObj;
   normal = normalize(normal - (gV - dot(gV, normal) * normal));
 }`);
@@ -575,8 +569,7 @@ roughnessFactor = mix(roughnessFactor, uPolish, vWear);
 const holder = new THREE.Group();
 holder.rotation.x = -Math.PI / 2;
 scene.add(holder);
-const geom = new THREE.BufferGeometry();       // shared vertices: shading passes run on this
-const view = new THREE.BufferGeometry();       // what is drawn: same surface with crisp creases
+const geom = new THREE.BufferGeometry();
 const ringMesh = new THREE.Mesh(geom, silver);
 holder.add(ringMesh);
 const _mv = new THREE.Matrix4();
@@ -616,7 +609,6 @@ function setMesh(buf) {
   geom.computeVertexNormals();
   shadeCavities();
   geom.computeBoundingSphere();
-  creaseView(true);
   bakeShadow();
   if (!framed) { frame(); framed = true; }
 }
@@ -682,6 +674,7 @@ function shadeCavities() {
   col.needsUpdate = true;
 
   // tangents running around the band (finger axis = local Y), for the brushed look
+  if (!(LOOK.brushed > 0)) return;
   let tg = geom.attributes.tangent;
   if (!tg || tg.array.length !== nv * 4) {
     tg = new THREE.BufferAttribute(new Float32Array(nv * 4), 4);
@@ -696,66 +689,6 @@ function shadeCavities() {
     ta[4 * v] = x / l; ta[4 * v + 1] = y / l; ta[4 * v + 2] = z / l; ta[4 * v + 3] = 1;
   }
   tg.needsUpdate = true;
-}
-
-// Crisp creases: with shared vertices every edge gets one averaged normal, so
-// even a sharp chisel edge shades like a round-over. Here each triangle corner
-// averages only the neighbouring faces that bend less than LOOK.crease
-// degrees, so real cuts shade crisp while the fine mesh grid stays smooth
-// (no facets or triangle lines on the gentle surfaces).
-function creaseView(on) {
-  ringMesh.geometry = on && LOOK.crease > 0 ? view : geom;
-  if (ringMesh.geometry !== view) return;
-  const p = geom.attributes.position.array, ix = geom.index.array;
-  const nv = p.length / 3, nf = ix.length / 3;
-  const fn = new Float32Array(nf * 3), fu = new Float32Array(nf * 3);
-  const deg = new Uint32Array(nv + 1);
-  for (let f = 0; f < nf; f++) {
-    const a = ix[3 * f] * 3, b = ix[3 * f + 1] * 3, c = ix[3 * f + 2] * 3;
-    const cbx = p[c] - p[b], cby = p[c + 1] - p[b + 1], cbz = p[c + 2] - p[b + 2];
-    const abx = p[a] - p[b], aby = p[a + 1] - p[b + 1], abz = p[a + 2] - p[b + 2];
-    const x = cby * abz - cbz * aby, y = cbz * abx - cbx * abz, z = cbx * aby - cby * abx;
-    fn[3 * f] = x; fn[3 * f + 1] = y; fn[3 * f + 2] = z;          // length = 2 x area (area weighting)
-    const l = Math.hypot(x, y, z) || 1;
-    fu[3 * f] = x / l; fu[3 * f + 1] = y / l; fu[3 * f + 2] = z / l;
-    deg[ix[3 * f]]++; deg[ix[3 * f + 1]]++; deg[ix[3 * f + 2]]++;
-  }
-  const off = new Uint32Array(nv + 1);
-  for (let v = 0; v < nv; v++) off[v + 1] = off[v] + deg[v];
-  const inc = new Uint32Array(off[nv]), fill = off.slice(0, nv);
-  for (let f = 0; f < nf; f++) for (let q = 0; q < 3; q++) inc[fill[ix[3 * f + q]]++] = f;
-  const cosC = Math.cos(LOOK.crease * Math.PI / 180);
-  const need = (name, size) => {
-    let at = view.attributes[name];
-    if (!at || at.array.length !== nf * 3 * size) {
-      at = new THREE.BufferAttribute(new Float32Array(nf * 3 * size), size);
-      view.setAttribute(name, at);
-    }
-    at.needsUpdate = true;
-    return at.array;
-  };
-  const P = need('position', 3), N = need('normal', 3), C = need('color', 3), W = need('aWear', 1), T = need('tangent', 4);
-  const col = geom.attributes.color.array, wear = geom.attributes.aWear.array, tan = geom.attributes.tangent.array;
-  for (let f = 0, o = 0; f < nf; f++) {
-    const ux = fu[3 * f], uy = fu[3 * f + 1], uz = fu[3 * f + 2];
-    for (let q = 0; q < 3; q++, o++) {
-      const v = ix[3 * f + q];
-      let x = 0, y = 0, z = 0;
-      for (let k = off[v]; k < off[v + 1]; k++) {
-        const g = inc[k];
-        if (ux * fu[3 * g] + uy * fu[3 * g + 1] + uz * fu[3 * g + 2] >= cosC) {
-          x += fn[3 * g]; y += fn[3 * g + 1]; z += fn[3 * g + 2];
-        }
-      }
-      const l = Math.hypot(x, y, z) || 1;
-      N[3 * o] = x / l; N[3 * o + 1] = y / l; N[3 * o + 2] = z / l;
-      P[3 * o] = p[3 * v]; P[3 * o + 1] = p[3 * v + 1]; P[3 * o + 2] = p[3 * v + 2];
-      C[3 * o] = col[3 * v]; C[3 * o + 1] = col[3 * v + 1]; C[3 * o + 2] = col[3 * v + 2];
-      W[o] = wear[v];
-      T[4 * o] = tan[4 * v]; T[4 * o + 1] = tan[4 * v + 1]; T[4 * o + 2] = tan[4 * v + 2]; T[4 * o + 3] = tan[4 * v + 3];
-    }
-  }
-  view.computeBoundingSphere();
 }
 
 // ---- soft floor shadow under the ring. The camera orbits but the ring and
@@ -830,7 +763,6 @@ function setIndexed(buf, nv, nq) {
   geom.computeVertexNormals();
   shadeCavities();
   geom.computeBoundingSphere();
-  creaseView(false);
   bakeShadow();
   if (!framed) { frame(); framed = true; }
 }
@@ -838,10 +770,10 @@ function setIndexed(buf, nv, nq) {
 function frame() {                              // once; after that the camera is the visitor's
   const r = geom.boundingSphere.radius;
   const small = stage.clientWidth < 760 || stage.clientHeight < 420;   // phone plates are small
-  const dist = r * (small ? 5.2 : 5.9) * 1.3 * Math.max(1, 0.9 / camera.aspect);   // 1.3: starts 30% further out; portrait plates step back
+  const dist = r * (small ? 5.2 : 5.9) * Math.max(1, 0.9 / camera.aspect);   // portrait plates step back
   camera.position.set(2.6, 1.7, 3.9).normalize().multiplyScalar(dist);
   controls.minDistance = r * 2.6;
-  controls.maxDistance = r * 11;
+  controls.maxDistance = r * 9;
   controls.update();
 }
 
