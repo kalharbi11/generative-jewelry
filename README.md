@@ -80,6 +80,7 @@ with spaces, so check after uploading.
 | `rock_ring.py` | Design 01 **Rock**: engine + website layer (`map_controls`, `build_ring`). Also works as a Grasshopper (Rhino 8) Python component | in `server.py` | stdlib (Rhino modules only inside Grasshopper) |
 | `desert_ring.py` | Design 02 **Desert**: voxel engine (surface nets) + website layer | `design_worker.py` | numpy |
 | `design_worker.py` | Runs a numpy design for the PyPy server over stdin/stdout. Started automatically | python3 | numpy |
+| `cut_worker.py` | Subtracts Rock's chisel cuts as 3D booleans for the PyPy server. Started automatically | python3 (venv) | numpy, manifold3d |
 | `index.html` | The ring configurator page (seed tabs, five controls each, size, order) | browser | three.js 0.170.0 + Google Fonts from CDNs |
 | `rock_field.py` | **Rock Field** engine: volumetric erosion relief for a foam panel (inches). Also a Grasshopper component | `rockfield_server.py` | numpy (scipy optional) |
 | `cnc_relief.py` | Makes a Rock Field design machinable on a 3-axis router (height map, bit roll, STL/PNG/DXF) | python3 | numpy |
@@ -116,9 +117,17 @@ chipped facets, heavy on top and calm underneath.
 | mass | 0–50: slimmer → heavier, lumpier · 50–70: the top squares off · above 70: holds | 0–50: top wall 2.9 → 3.7 mm, top width 4.2 → 5.2 mm · 50–70: `top_square` 0 → 1 (shoulders fill toward a flatter, boxier top; sides, lumps and swell thin slightly). About 7.3 g at 50 → 9.7 g at 70+ (US 8.5) |
 | shards | few soft chips → many crisp chips | chip depth, coverage, size |
 
-Mesh: a fixed `nt × M` quad grid (so only positions travel). Quality
-`0 / 1 / 2` = 0.32 / 0.20 / 0.08 mm (2 = production STL). Safety floors: wall
-never below 1.8–1.9 mm, bore exact for the size.
+Mesh: the soft rock body is a fixed `nt × M` quad grid built on PyPy. The
+**chisel cuts are real 3D booleans** (`CUT_MODE = "boolean"`): the engine
+describes each cut as a convex wedge of planes, and `cut_worker.py` (system /
+venv Python + `manifold3d`) subtracts them, after removing the protected core
+from them. Cut faces are refined (~0.3 mm), their edges get a slight round-over
+and a faint chisel waviness (`EDGE_SOFT`, `WAVE_MM`), and cut floors stay
+`CUT_FLOOR_MARGIN` above the core. Cuts near a band edge run out through it;
+near pairs get a bridge cut. If the helper can't start, Rock falls back to the
+old grid cuts (`CUT_MODE = "grid"`). The page then gets an indexed triangle mesh
+(`int32 -3, nv, nt`). Quality `0 / 1 / 2` = 0.32 / 0.20 / 0.08 mm (live uses 0;
+2 = production STL). Safety floors: wall never below 1.8–1.9 mm, bore exact.
 
 ### 02 Desert (`desert_ring.py`, `desert_ring 0.1`)
 

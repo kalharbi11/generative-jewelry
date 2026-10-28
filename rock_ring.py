@@ -2041,7 +2041,7 @@ def quad_splits(verts, faces):
 # ==========================================================================
 # WEBSITE LAYER  -  five 0-100 controls -> engine parameters
 # ==========================================================================
-VERSION = "website_ring 1.5"
+VERSION = "website_ring 1.6"
 
 # studio look: fixed for every customer (cuts from the studio file)
 FIXED = {
