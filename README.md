@@ -85,12 +85,13 @@ with spaces, so check after uploading.
 | `cnc_relief.py` | Makes a Rock Field design machinable on a 3-axis router (height map, bit roll, STL/PNG/DXF) | python3 | numpy |
 | `rockfield_server.py` | Rock Field web server (port 8010), started by `server.py` | python3 | numpy |
 | `rockfield.html` | Rock Field page (all `rock_field.PARAMS` as sliders) | browser | three.js 0.170.0 |
-| `setup.sh` | One-time (re-runnable) server setup: swap, user, PyPy, numpy, secrets file, services, tunnel, firewall, helper commands, auto-update | Ubuntu as root | apt, internet |
+| `setup.sh` | One-time (re-runnable) server setup: swap, user, PyPy, numpy, secrets file, services, tunnel, firewall, helper commands, deploy-on-push key | Ubuntu as root | apt, internet |
 | `server_audit.sh` | Read-only check of a running server: drift from GitHub, services, keys present (no secret values printed) | Ubuntu as root | — |
 | `bench.py` | Speed test for `rock_ring.py` | any Python | — |
 | `requirements.txt` | Python packages (numpy) | — | — |
 | `ring.env.example` | Template of `/etc/ring.env` (the real one holds the secret key and is never committed) | — | — |
-| `.github/workflows/deploy.yml` | GitHub Action that SSHes into the server on every push. **Status: needs verification**, see [Deploying changes](#deploying-changes) | GitHub | repo secrets `VPS_SSH_KEY`, `VPS_HOST` |
+| `.github/workflows/deploy.yml` | GitHub Action: on every push to `main` it logs in to the server and runs `ring-update`. See [Deploying changes](#deploying-changes) | GitHub | repo secrets `VPS_SSH_KEY`, `VPS_HOST` |
+| `deploy/github_action.pub` | public half of the Action's key; `setup.sh` installs it so it can **only** run `ring-update` | — | — |
 | `CONCEPT.md` | Concept, visual language, design thinking | — | — |
 | `AGENTS.md` | Short rules and entry points for AI agents | — | — |
 
@@ -225,13 +226,12 @@ current state (prints no secret values).
 | `/etc/ring.env` | `EXPORT_KEY` (studio key), `PORT`; optional `FIELD`, `FIELD_PORT`, `FIELD_MAX_VOXELS`, `FIELD_MAX_EXPORT_VOXELS`, `DESIGN_PYTHON`, `HOST`. Template: `ring.env.example` | `setup.sh` (random key) | **yes** |
 | `/root/.ssh/ring_deploy` (+ `.pub`) | read-only **deploy key**; its `.pub` is registered in GitHub → repo Settings → Deploy keys | *manual*, see rebuild step 3 | **yes** (private key) |
 | `/root/.ssh/known_hosts` | GitHub's host key | *manual* (`ssh-keyscan`) | no |
-| `/root/.ssh/authorized_keys` | keys allowed to log in. If the GitHub Action is used, its public key is here, possibly with a `command="…"` restriction | *manual* / Vultr | no (public keys) |
+| `/root/.ssh/authorized_keys` | keys allowed to log in. Includes the GitHub Action's key (`deploy/github_action.pub`) restricted to `command="/usr/local/bin/ring-update"` | `setup.sh` (Action key) / Vultr | no (public keys) |
 | `/opt/pypy/` | PyPy 3.12 v8.0.1 | `setup.sh` | no |
 | `/usr/local/bin/ring-python` | symlink to the interpreter that runs `server.py` (PyPy) | `setup.sh` | no |
-| `/usr/local/bin/ring-url`, `ring-update`, `ring-logs`, `ring-autoupdate` | helper commands | `setup.sh` | no |
+| `/usr/local/bin/ring-url`, `ring-update`, `ring-logs` | helper commands | `setup.sh` | no |
 | `/etc/systemd/system/ring.service` | runs `ring-python -u server.py` as user `ring` in `/opt/ring` | `setup.sh` | no |
 | `/etc/systemd/system/ring-tunnel.service` | `cloudflared tunnel --url http://127.0.0.1:8000` | `setup.sh` | no |
-| `/etc/systemd/system/ring-autoupdate.{service,timer}` | every minute: if GitHub has new commits, run `ring-update` | `setup.sh` | no |
 | `/swapfile` (+ `/etc/fstab` line) | 2 GB swap | `setup.sh` | no |
 | ufw firewall | incoming SSH only | `setup.sh` | no |
 | apt packages | `python3-numpy`, `git`, `ufw`, `curl`, `bzip2`, `cloudflared` (.deb from GitHub) | `setup.sh` | no |
@@ -242,31 +242,32 @@ current state (prints no secret values).
 | Where | What |
 |---|---|
 | GitHub repo → Settings → **Deploy keys** | the server's read-only key (`ring_deploy.pub`) |
-| GitHub repo → Settings → **Secrets** | `VPS_SSH_KEY`, `VPS_HOST` (for `deploy.yml`) |
+| GitHub repo → Settings → **Secrets and variables → Actions** | `VPS_HOST` (server IP) and `VPS_SSH_KEY` (private key matching `deploy/github_action.pub`; kept nowhere else) |
 | Vultr account | the server itself, its root password, billing |
 | Cloudflare | nothing yet (quick tunnels need no account). A named tunnel + domain would add a tunnel token on the server |
 
 ## Deploying changes
 
 1. Commit to `main` on GitHub (web upload, the app, or `git push`).
-2. The server picks it up in one of these ways:
-   * **Auto-update timer** (`ring-autoupdate.timer`, if enabled by the current
-     `setup.sh`): within about a minute it runs `ring-update`.
-   * **`ring-update` by hand** (SSH or Vultr console): pulls, and restarts the
-     server **only if a `.py` file or `setup.sh` changed**. `index.html` and
-     `rockfield.html` are read from disk on every request, so HTML changes are
-     live immediately.
-   * **GitHub Action** `.github/workflows/deploy.yml`: on every push it SSHes in
-     as root using the repo secrets. **The `ssh` line has no command**, so it only
-     does something if the server restricts that key with
-     `command="/usr/local/bin/ring-update"` in `/root/.ssh/authorized_keys`.
-     Check with `server_audit.sh`. Then keep either the Action or the timer, not
-     both (they can run `git pull` at the same moment).
-3. Check: `ring-logs`, or refresh the site.
+2. The GitHub Action **Deploy to server** starts at once, logs in to the server
+   and runs `ring-update`: pull, then restart the server for **any** change
+   (HTML too). The site is live again a few seconds later. If `setup.sh` or
+   `deploy/github_action.pub` changed, it re-runs `setup.sh` instead (which
+   also restarts the server). Pushes are handled one at a time.
+3. Check: GitHub → **Actions** (green tick = live; the log shows what changed),
+   or refresh the site. To redeploy without a commit: Actions → Deploy to
+   server → **Run workflow**. On the server, `ring-update` still works by hand.
 
-`setup.sh` itself is **not** re-run by updates. After changing it, run
-`bash /opt/ring/setup.sh` once (it is safe to re-run; the studio key and the
-tunnel address are kept).
+How the login is locked down: the Action's key is in `/root/.ssh/authorized_keys`
+as `restrict,command="/usr/local/bin/ring-update"`, so whatever the Action
+asks for, the server only ever runs `ring-update` (no shell, no forwarding).
+The Action log is public (the repository is public), so `ring-update` and the
+update run of `setup.sh` never print the studio key.
+
+**Replacing the Action key** (if `VPS_SSH_KEY` leaks or is lost): make a new
+ed25519 key pair, commit the public half as `deploy/github_action.pub`, put the
+private half in the `VPS_SSH_KEY` secret, then run `ring-update` once on the
+server (the old key is removed, so the Action cannot install the new one itself).
 
 ## Rebuild the server from scratch
 
@@ -289,15 +290,16 @@ tunnel address are kept).
    ```
    It ends by printing the public address and the studio link. **Save the studio
    key somewhere private** (a password manager). It is also in `/etc/ring.env`.
-5. **Optional:** restore old `exports/` from your backup; set GitHub Action secrets
-   (`VPS_HOST` = new IP) or delete the workflow.
+5. **Deploy on push:** GitHub → repo → Settings → Secrets and variables →
+   Actions: set `VPS_HOST` to the new IP (`VPS_SSH_KEY` stays the same).
+6. **Optional:** restore old `exports/` from your backup.
 
 ## Operations and troubleshooting
 
 | Command (on the server) | Does |
 |---|---|
 | `ring-url` | current public address |
-| `ring-update` | pull from GitHub now (restarts only if Python changed) |
+| `ring-update` | pull from GitHub now and restart (what the Action runs on every push) |
 | `ring-logs` | live server log (Ctrl+C to leave) |
 | `systemctl restart ring` | restart the site (address stays) |
 | `systemctl restart ring-tunnel` | new tunnel → **new address** |
@@ -311,6 +313,8 @@ tunnel address are kept).
 | Site address stopped working | the server rebooted or the tunnel restarted: run `ring-url`. A permanent address needs a Cloudflare named tunnel + domain |
 | “The ring engine is offline” on the page | `systemctl status ring`, `ring-logs`; usually a Python error after an update |
 | Slow or stuck during an export | memory: check `free -m`; consider the 2 GB plan |
+| Action **Deploy to server** fails with `Permission denied` | `VPS_SSH_KEY` secret empty/wrong, or the key is not installed on the server: run `ring-update && bash /opt/ring/setup.sh` there once |
+| Action fails with a timeout | `VPS_HOST` is wrong (new server IP?) or the server is off |
 | `ring-update` says *not possible to fast-forward* | files were edited directly on the server. `cd /opt/ring && git status`; save anything needed, then `git reset --hard origin/main` |
 
 ## Adding a new design
@@ -349,7 +353,6 @@ Then:
   engines and setup are readable by anyone. Decide whether it should be
   private. The deploy key setup already supports a private repo.
 * **Backups of `exports/`** and of the studio key are not automated.
-* The two `deploy.yml` vs auto-timer paths should be reduced to one.
 * No automated tests; `bench.py` and the smoke checks in `server_audit.sh` are
   the current checks.
 

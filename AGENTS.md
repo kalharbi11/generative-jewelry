@@ -7,7 +7,7 @@ Read [`README.md`](README.md) (technical) and [`CONCEPT.md`](CONCEPT.md)
 
 * **GitHub `main` is the source of truth.** The server at `/opt/ring` is a git
   clone of it. Never edit files on the server directly. Change them in the repo
-  and deploy (`ring-update`, or wait for the auto-update timer).
+  and push: the GitHub Action runs `ring-update` on the server on every push.
 * **Never commit secrets:** `/etc/ring.env` (holds `EXPORT_KEY`), private SSH
   keys, root passwords, tunnel tokens. Use `ring.env.example` for new settings.
   The repository is currently **public**.

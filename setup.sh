@@ -15,7 +15,9 @@
 #      and restart if they crash
 #   6. firewall: only SSH comes in (the tunnel only goes out)
 #   7. helper commands: ring-url, ring-update, ring-logs
-#   8. auto-update: commits on GitHub go live by themselves within a minute
+#   8. deploy on push: the GitHub Action (.github/workflows/deploy.yml) logs in
+#      with the key in deploy/github_action.pub, which may ONLY run
+#      ring-update (nothing else, no shell). Every push goes live in seconds.
 #   9. numpy for regular Python (python3), used by designs that need it
 #      (desert_ring.py runs in a helper process; Rock stays on PyPy)
 # ---------------------------------------------------------------------------
@@ -154,62 +156,52 @@ journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="$ID" 2>/dev/null \
 EOF
 cat > /usr/local/bin/ring-update <<'EOF'
 #!/bin/sh
-# pull the latest files from GitHub; restart the server only if Python changed
-# (index.html is read from disk on every request, so HTML goes live without a restart)
+# pull the latest files from GitHub and restart the server, whatever changed
+# (HTML included). Run by the GitHub Action on every push; also fine by hand.
+# Its output ends up in the public Action log: never print secrets here.
 set -e
+exec 9>/run/ring-update.lock
+flock 9                                    # one update at a time; a second push waits its turn
 cd /opt/ring
 OLD="$(git rev-parse HEAD)"
-GIT_SSH_COMMAND="ssh -i /root/.ssh/ring_deploy -o IdentitiesOnly=yes" git pull --ff-only -q
+GIT_SSH_COMMAND="ssh -i /root/.ssh/ring_deploy -o IdentitiesOnly=yes -o BatchMode=yes" git pull --ff-only -q
 NEW="$(git rev-parse HEAD)"
 if [ "$OLD" = "$NEW" ]; then
   echo "already up to date ($(git log -1 --format='%h %s'))"
   exit 0
 fi
-if git diff --name-only "$OLD" "$NEW" | grep -qE '\.py$|^setup\.sh$'; then
-  systemctl restart ring
-  for i in $(seq 1 60); do curl -fs -m 1 http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
-  curl -fs -m 2 http://127.0.0.1:8000/health >/dev/null || { echo "server did not come back:"; journalctl -u ring -n 30 --no-pager -o cat; exit 1; }
-  echo "python changed: server restarted"
-else
-  echo "no python changes: no restart needed"
+echo "changed:"; git diff --name-only "$OLD" "$NEW" | sed 's/^/  /'
+if git diff --name-only "$OLD" "$NEW" | grep -qxE 'setup\.sh|deploy/github_action\.pub'; then
+  echo "setup changed: re-running setup.sh"
+  RING_FROM_UPDATE=1 exec bash /opt/ring/setup.sh
 fi
-echo "updated to $(git log -1 --format='%h %s')"
+systemctl restart ring
+for i in $(seq 1 60); do curl -fs -m 1 http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
+curl -fs -m 2 http://127.0.0.1:8000/health >/dev/null || { echo "server did not come back:"; journalctl -u ring -n 30 --no-pager -o cat; exit 1; }
+echo "server restarted; now running $(git log -1 --format='%h %s')"
 EOF
 cat > /usr/local/bin/ring-logs <<'EOF'
 #!/bin/sh
 # live server log (Ctrl+C to leave)
 journalctl -u ring -f -n 30 -o cat
 EOF
-cat > /usr/local/bin/ring-autoupdate <<'EOF'
-#!/bin/sh
-# run by a timer every minute: if GitHub has new commits, apply them with ring-update
-cd /opt/ring || exit 0
-export GIT_SSH_COMMAND="ssh -i /root/.ssh/ring_deploy -o IdentitiesOnly=yes -o BatchMode=yes"
-git fetch -q origin || exit 0
-[ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] && exit 0
-exec /usr/local/bin/ring-update
-EOF
-chmod 755 /usr/local/bin/ring-url /usr/local/bin/ring-update /usr/local/bin/ring-logs /usr/local/bin/ring-autoupdate
+chmod 755 /usr/local/bin/ring-url /usr/local/bin/ring-update /usr/local/bin/ring-logs
 
-cat > /etc/systemd/system/ring-autoupdate.service <<EOF
-[Unit]
-Description=Apply ring site updates from GitHub
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/ring-autoupdate
-EOF
-cat > /etc/systemd/system/ring-autoupdate.timer <<EOF
-[Unit]
-Description=Check GitHub for ring site updates every minute
-
-[Timer]
-OnBootSec=1min
-OnUnitActiveSec=1min
-
-[Install]
-WantedBy=timers.target
-EOF
+say "Deploy on push"
+# the old every-minute timer is replaced by the GitHub Action
+if [ -f /etc/systemd/system/ring-autoupdate.timer ]; then
+  systemctl disable --now ring-autoupdate.timer >/dev/null 2>&1 || true
+  rm -f /etc/systemd/system/ring-autoupdate.timer /etc/systemd/system/ring-autoupdate.service /usr/local/bin/ring-autoupdate
+  echo "removed the old every-minute timer"
+fi
+# the Action's key may only run ring-update: no shell, no forwarding
+mkdir -p /root/.ssh && chmod 700 /root/.ssh
+touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys
+sed -i '/ring-github-action$/d' /root/.ssh/authorized_keys
+if [ -f "$APP/deploy/github_action.pub" ]; then
+  printf 'restrict,command="/usr/local/bin/ring-update" %s\n' "$(cat "$APP/deploy/github_action.pub")" >> /root/.ssh/authorized_keys
+  echo "GitHub Action key installed (it can only run ring-update)"
+fi
 
 say "Firewall"
 ufw allow OpenSSH >/dev/null
@@ -225,11 +217,15 @@ curl -fs -m 2 http://127.0.0.1:8000/health >/dev/null || { echo "server did not 
 echo "server is up"
 journalctl -u ring -n 20 --no-pager -o cat | grep -E "design|Ring server" || true
 systemctl enable --now ring-tunnel.service >/dev/null 2>&1
-systemctl enable --now ring-autoupdate.timer >/dev/null 2>&1
 URL=""
 for i in $(seq 1 45); do URL="$(ring-url)"; [ -n "$URL" ] && break; sleep 1; done
 
 say "Done"
+if [ -n "${RING_FROM_UPDATE:-}" ]; then
+  # run by ring-update from the GitHub Action: its log is public, so no studio key here
+  echo "Your site:        ${URL:-starting, run ring-url in a minute}"
+  exit 0
+fi
 if [ -n "$URL" ]; then
   echo "Your site:        $URL"
   echo "Studio (STL):     $URL/?studio=$KEY"
@@ -240,7 +236,7 @@ fi
 echo
 echo "Keep the studio link private. Useful commands:"
 echo "  ring-url      show the public address (it changes if the server reboots)"
-echo "  (commits on GitHub go live by themselves within a minute)"
+echo "  (every push to GitHub main goes live by itself through the GitHub Action)"
 echo "  ring-update   pull new files from GitHub right now"
 echo "  ring-logs     watch the server log"
 echo "  cd $APP && ring-python bench.py     speed test"

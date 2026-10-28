@@ -33,7 +33,12 @@ python3 -c 'import sys, numpy; print("python3:", sys.version.split()[0], "numpy"
 
 hr "services and timer"
 for u in ring ring-tunnel; do printf '%-22s %s / %s\n' "$u" "$(systemctl is-active $u 2>&1)" "$(systemctl is-enabled $u 2>&1)"; done
-printf '%-22s %s / %s\n' ring-autoupdate.timer "$(systemctl is-active ring-autoupdate.timer 2>&1)" "$(systemctl is-enabled ring-autoupdate.timer 2>&1)"
+if grep -q 'command="/usr/local/bin/ring-update".*ring-github-action$' /root/.ssh/authorized_keys 2>/dev/null; then
+  echo "deploy on push        : GitHub Action key installed (runs ring-update only)"
+else
+  echo "deploy on push        : GitHub Action key MISSING (run: bash $APP/setup.sh)"
+fi
+[ -f /etc/systemd/system/ring-autoupdate.timer ] && echo "old minute timer      : still installed (setup.sh removes it)"
 echo "-- unit files:"; ls -1 /etc/systemd/system | grep -iE 'ring|cloudflared' || echo "   none"
 echo "-- other cloudflared config:"; ls /etc/cloudflared 2>/dev/null || echo "   none (quick tunnel only)"
 echo "-- helper commands:"; ls -1 /usr/local/bin | grep '^ring-' || echo "   none"
