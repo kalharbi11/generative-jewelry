@@ -101,7 +101,7 @@ only push calmer or bolder from there, inside ranges that stay castable. Each
 control has its own **seed** (an integer, default 0); *regenerate* sends
 `seed + 1` and re-rolls only that control's layer, so everything else stays.
 
-### 01 Rock (`rock_ring.py`, `website_ring 1.2`)
+### 01 Rock (`rock_ring.py`, `website_ring 1.4`)
 
 A band shaped like a river stone: an organic, rocky mass with chisel cuts and
 chipped facets, heavy on top and calm underneath.
@@ -111,7 +111,7 @@ chipped facets, heavy on top and calm underneath.
 | form | calmer → bolder rock | `form_intensity` 0.65 → 1.35 |
 | cuts | few → many chisel cuts | `cut_count` 5 → 20 |
 | flow | sits straight → wanders and leans | sway 0.15 → 0.9 mm, roll 4 → 14° |
-| mass | slimmer → heavier, lumpier | top wall 2.9 → 3.7 mm, top width 4.2 → 5.2 mm |
+| mass | 0–50: slimmer → heavier, lumpier · 50–100: the top squares off | 0–50: top wall 2.9 → 3.7 mm, top width 4.2 → 5.2 mm · 50–100: `top_square` 0 → 1 (shoulders fill toward a flatter, boxier top; sides, lumps and swell thin slightly). About 7.3 g at 50 → 9.7 g at 100 (US 8.5) |
 | shards | few soft chips → many crisp chips | chip depth, coverage, size |
 
 Mesh: a fixed `nt × M` quad grid (so only positions travel). Quality
@@ -362,4 +362,4 @@ Then:
 | three.js | 0.170.0 (jsDelivr CDN, pinned in both HTML files) |
 | Fonts | Inter 300/400/500, IBM Plex Mono 300/400/500 (Google Fonts) |
 | cloudflared | latest release at setup time |
-| Engines | `website_ring 1.2`, `desert_ring 0.1`, `rock_field 0.4`, `cnc_relief 0.3` |
+| Engines | `website_ring 1.4`, `desert_ring 0.1`, `rock_field 0.4`, `cnc_relief 0.3` |

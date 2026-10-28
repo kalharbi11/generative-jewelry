@@ -18,9 +18,12 @@ full rock-ring engine. Everything else is fixed to the studio look.
             cut_count 5 -> 20, cut_merge 1.0 -> 2.5 (linked to the count)
   flow      sits straight  ..........................  wanders and leans
             sway 0.15 -> 0.9 mm, roll 4 -> 14 deg, edge_wobble 0.15 -> 0.35 mm
-  mass      slimmer, smoother  ......................  heavier, lumpier
-            wall 2.6/2.8 -> 2.9/3.6 mm (bottom/top), width 3.9/4.4 -> 4.5/5.4 mm,
-            lump_amp 0.6 -> 1.0 mm, swell 0.15 -> 0.30
+  mass      slimmer  ....  heavier (50)  ............  squared-off top
+            0-50:   top wall 2.9 -> 3.7 mm, top width 4.2 -> 5.2 mm,
+                    lump_amp 0.6 -> 1.0 mm, swell 0.12 -> 0.22
+            50-100: top_square 0 -> 1 (shoulders fill toward a flatter,
+                    boxier top); side wall -0.15 mm, side width -0.2 mm,
+                    lump_amp -0.15 mm, swell -0.04
   shards    few soft chips  .........................  many crisp chips
             shard_depth 0.15 -> 0.6 mm, coverage 0.35 -> 0.7,
             cell size 3.0 -> 2.0 mm, blend 0.18 -> 0.08
@@ -97,6 +100,7 @@ PARAMS = [
     ("RING", "top_focus", 1.5, 0.3, 6, 2, "How concentrated the heavy top is (low = even band)"),
     ("RING", "mass_angle", 0, -90, 90, 0, "Rotate the heavy part off-centre (degrees)"),
     ("RING", "profile_round", 0.6, 0, 1, 2, "Cross-section: 0 boxy -> 1 round D-shape"),
+    ("RING", "top_square", 0.0, 0, 1, 2, "Squares off the top: shoulders fill toward a flatter, boxier top (0 = round)"),
     ("RING", "comfort_fit", 0.5, 0, 1, 2, "Inner comfort dome (0 = flat bore)"),
     ("RING", "edge_ramp", 1.2, 0, 3, 2, "Rock form fades in over this height above the inner edge (mm)"),
     # ------------------------------------------------------------ SAFETY
@@ -639,13 +643,43 @@ def _ray_core(ox, oy, dx, dy, cx, hx, hy, r):
     return -1.0, (min(hits) if hits else None)
 
 
+def _square_fade(u):
+    """1 over the top, fading out before the sides (u = cos of the angle from the top)"""
+    return smoothstep(0.2, 0.9, u)
+
+
+def _square_extra(P, R_in, Tt, phi):
+    """extra wall (mm) that squares off the top at angle phi from the top centre.
+    The outer line is pulled toward a squircle that touches the current top,
+    so the top stays where it is and its shoulders fill out."""
+    sq = P.get("top_square", 0.0)
+    u = math.cos(phi)
+    if sq <= 0.0 or u <= 0.0:
+        return 0.0
+    n = 2.0 + 2.5 * sq                       # 2 = circle, higher = squarer
+    H = R_in + Tt
+    g = (abs(u) ** n + abs(math.sin(phi)) ** n) ** (-1.0 / n)
+    want = H * g - R_in                      # wall that would reach the squircle
+    # the base profile at phi (same blend as the main loop)
+    a_ = u ** max(P["top_focus"], 0.3)
+    side_w = 0.5 ** P["top_focus"]
+    Ts = P["wall_side"] if P["wall_side"] > 0 else lerp(P["wall_bottom"], Tt, side_w)
+    Tp = lerp(Ts, Tt, a_)
+    # sqrt: the squaring shows evenly along the slider instead of all at 100
+    extra = max(0.0, want - Tp) * math.sqrt(sq) * _square_fade(u)
+    return min(extra, 0.75 * Tt * math.sqrt(sq))
+
+
 def build_base(P):
     I = P["form_intensity"]
     R_in = ring_inner_diameter(P) * 0.5
     res = P["resolution"]
     Tb, Tt = P["wall_bottom"], P["wall_top"]
     Wb, Wt = P["width_bottom"], P["width_top"]
-    Tmax = max(Tb, Tt, P["wall_side"]) * (1.0 + P["swell"] * I) + 1.0
+    sq = P.get("top_square", 0.0)
+    th_top = math.radians(90.0 + P["mass_angle"])
+    sq_extra = [_square_extra(P, R_in, Tt, math.radians(d)) for d in range(0, 91, 3)]
+    Tmax = (max(Tb, Tt, P["wall_side"]) + max(sq_extra)) * (1.0 + P["swell"] * I) + 1.0
     Wmax = max(Wb, Wt, P["width_side"]) * (1.0 + P["swell_width"] * I) + 1.0
     nt = _round12(TWO_PI * (R_in + 0.6 * Tmax) / res, 96)
     M = _round12(2.0 * (Tmax + Wmax) * 0.92 / res, 48)
@@ -653,22 +687,28 @@ def build_base(P):
     dth = TWO_PI / nt
 
     # unit cross-section: outer and inner super-ellipse halves
-    n_out = 2.0 + (1.0 - P["profile_round"]) * 8.0
     n_in = 7.0
     K = 360
-    unit = []
-    for k in range(K):
-        a = TWO_PI * k / K
-        c = math.cos(a)
-        s = math.sin(a)
-        n = n_out if c >= 0.0 else n_in
-        unit.append((math.copysign(abs(c) ** (2.0 / n), c), math.copysign(abs(s) ** (2.0 / n), s)))
+    units = {}
+
+    def unit_for(pround):
+        n_out = round(2.0 + (1.0 - pround) * 8.0, 1)      # quantized: few distinct shapes
+        u_ = units.get(n_out)
+        if u_ is None:
+            u_ = []
+            for k in range(K):
+                a = TWO_PI * k / K
+                c = math.cos(a)
+                s = math.sin(a)
+                n = n_out if c >= 0.0 else n_in
+                u_.append((math.copysign(abs(c) ** (2.0 / n), c), math.copysign(abs(s) ** (2.0 / n), s)))
+            units[n_out] = u_
+        return u_
 
     fseed = P["flow_seed"] + 1000 * P["master_seed"]
     nz = Perlin(fseed + 101)
     ph = Rng(fseed + 77).uniform(0, TWO_PI)
     waves = max(1, int(round(P["flow_waves"])))
-    th_top = math.radians(90.0 + P["mass_angle"])
     side_w = 0.5 ** P["top_focus"]
     Ts = P["wall_side"] if P["wall_side"] > 0 else lerp(Tb, Tt, side_w)
     Ws = P["width_side"] if P["width_side"] > 0 else lerp(Wb, Wt, side_w)
@@ -702,6 +742,14 @@ def build_base(P):
             Tp = lerp(Ts, Tb, b_)
             Wp = lerp(Ws, Wb, b_)
             calm = lerp(P["side_relief"], 1.0 - P["bottom_calm"], b_)
+        # square top: the shoulders fill out toward a flat line over the top
+        # and the section there turns boxier (mass 50 -> 100 on the website)
+        phi = math.atan2(math.sin(th - th_top), math.cos(th - th_top))
+        sq_w = _square_fade(u) * sq
+        if sq > 0.0:
+            Tp += _square_extra(P, R_in, Tt, abs(phi))
+            Wp *= 1.0 + 0.12 * sq_w
+        unit = unit_for(P["profile_round"] * (1.0 - 0.8 * sq_w))
         fI = I * calm
         T = Tp * (1.0 + P["swell"] * fI * nz.loop(th, waves, 1.7, 2))
         W = Wp * (1.0 + P["swell_width"] * fI * nz.loop(th, waves, 5.3, 2))
@@ -1472,11 +1520,11 @@ def build_cuts(P, B, D):
     form_cuts(P, B, D, OX, OY, PL)
     moved = [abs(OX[k]) + abs(OY[k]) > 1e-9 for k in range(B["NV"])]
     _dezigzag(B, (OX, OY), moved)
-    return (OX, OY)
+    return (OX, OY, PL)
 
 
 EDGE_ROUND = True     # tiny round-over on cut edges so they can't stair-step on the grid
-ER_PASSES = 6         # each pass rounds a little more (6 ~ one grid cell)
+ER_PASSES = 2         # each pass rounds a little more (6 ~ one grid cell; 2 keeps chisel edges defined)
 ER_STEEP = 0.35       # how sharply the outline must turn (x grid size) to count as an edge
 
 
@@ -1522,6 +1570,40 @@ def _round_edges(P, B, X, Y, OX, OY):
             for k, x, y in zip(ks, ux, uy):
                 X[k] = x
                 Y[k] = y
+
+
+FLATTEN = True        # after rounding, put the inside of every chisel face back on its plane
+FL_BLEND = 0.85       # how far back (1 = exactly flat; a hair less keeps a soft hand-cut feel)
+FL_SAME = 0.985       # neighbouring sections belong to the same face when their lines agree this well
+
+
+def _flatten_faces(B, X, Y, PL):
+    """The edge round-over smooths whole cut areas, which bows the flat chisel
+    faces into soft dents. Put each vertex that lies inside a face (it and its
+    four grid neighbours all on that one face) back onto the face's plane.
+    Vertices on an edge or a corner keep their round-over, so the crease stays
+    clean (no staircase) and the faces between creases are flat again."""
+    if not FLATTEN or not PL:
+        return
+    nt, M = B["nt"], B["M"]
+    snap = []
+    for k, on in PL.items():
+        if not on or len(on) != 1:
+            continue
+        a1, b1, c1 = on[0]
+        i, j = k // M, k % M
+        inside = True
+        for kk in (((i + 1) % nt) * M + j, ((i - 1) % nt) * M + j, i * M + (j + 1) % M, i * M + (j - 1) % M):
+            o2 = PL.get(kk)
+            if not o2 or len(o2) != 1 or a1 * o2[0][0] + b1 * o2[0][1] < FL_SAME:
+                inside = False
+                break
+        if inside:
+            g = a1 * X[k] + b1 * Y[k] + c1
+            snap.append((k, g * a1, g * b1))
+    for k, dx_, dy_ in snap:
+        X[k] -= FL_BLEND * dx_
+        Y[k] -= FL_BLEND * dy_
 
 
 def _reproject(B, D, OX, OY, PL):
@@ -1640,7 +1722,7 @@ def generate(raw_params=None, cache=None):
     B = _cached(cache, "base", kb, lambda: build_base(P))
     kf = kb + _key(P, FORM_KEYS)
     D = _cached(cache, "form", kf, lambda: build_organic(P, B))
-    OX, OY = _cached(cache, "cuts", kf + _key(P, CUT_KEYS), lambda: build_cuts(P, B, D))
+    OX, OY, PL = _cached(cache, "cuts", kf + _key(P, CUT_KEYS), lambda: build_cuts(P, B, D))
 
     nt, M, NV = B["nt"], B["M"], B["NV"]
     sec = B["sec"]
@@ -1656,6 +1738,7 @@ def generate(raw_params=None, cache=None):
         fx[k] = bx[k] + Dfin[k] * ddx[k] + OX[k]
         fy[k] = by[k] + Dfin[k] * ddy[k] + OY[k]
     _round_edges(P, B, fx, fy, OX, OY)
+    _flatten_faces(B, fx, fy, PL)
     for i in range(nt):
         S = sec[i]
         ct, st, zc = S["c"], S["s"], S["zc"]
@@ -1782,7 +1865,7 @@ def quad_splits(verts, faces):
 # ==========================================================================
 # WEBSITE LAYER  -  five 0-100 controls -> engine parameters
 # ==========================================================================
-VERSION = "website_ring 1.2"
+VERSION = "website_ring 1.4"
 
 # studio look: fixed for every customer (cuts from the studio file)
 FIXED = {
@@ -1837,6 +1920,10 @@ def map_controls(form=50, cuts=50, flow=50, mass=50, shards=50,
     for name, v in zip(SEEDS, (form_seed, cuts_seed, flow_seed, mass_seed, shards_seed)):
         c[name] = int(round(_num(v, 0, 0, SEED_MAX)))
     t = dict((k, c[k] / 100.0) for k in CONTROLS)
+    # mass has two halves: 0-50 is the old full range (slim -> heavy),
+    # 50-100 squares off the top while the sides and lumps thin a little
+    m1 = min(c["mass"], 50.0) / 50.0
+    m2 = max(c["mass"] - 50.0, 0.0) / 50.0
     P = dict(FIXED)
     P["ring_size"] = c["ring_size"]
     P["master_seed"] = 0
@@ -1863,7 +1950,7 @@ def map_controls(form=50, cuts=50, flow=50, mass=50, shards=50,
     kt = 1.0 + 0.6 * (k - 1.0)
     kf = k
     # 1 form (combined budget: eases ~15 % when flow and mass are both high)
-    P["form_intensity"] = (0.65 + 0.7 * t["form"]) * (1.0 - 0.15 * t["flow"] * t["mass"])
+    P["form_intensity"] = (0.65 + 0.7 * t["form"]) * (1.0 - 0.15 * t["flow"] * m1)
     # 2 cuts: count, with the fin-merging distance growing with it
     n = int(round(5 + 15 * t["cuts"]))
     P["cut_count"] = n
@@ -1874,17 +1961,20 @@ def map_controls(form=50, cuts=50, flow=50, mass=50, shards=50,
     P["sway"] = (0.15 + 0.75 * t["flow"]) * kf
     P["roll"] = 4 + 10 * t["flow"]
     P["edge_wobble"] = (0.15 + 0.2 * t["flow"]) * kf
-    # 4 mass: mostly the TOP gets heavier
+    # 4 mass, 0-50: mostly the TOP gets heavier (m1)
+    #   mass, 50-100: the top squares off (m2); sides, lumps and swell
+    #   give a little back so the extra metal goes to the top
     P["wall_bottom"] = max(2.0, 2.0 * kt)
-    P["wall_side"] = max(2.1, (2.2 + 0.2 * t["mass"]) * kt)
-    P["wall_top"] = (2.9 + 0.8 * t["mass"]) * kt
+    P["wall_side"] = max(2.1, (2.2 + 0.2 * m1 - 0.15 * m2) * kt)
+    P["wall_top"] = (2.9 + 0.8 * m1) * kt
     P["width_bottom"] = 3.0 * kt
-    P["width_side"] = (3.4 + 0.3 * t["mass"]) * kt
-    P["width_top"] = (4.2 + 1.0 * t["mass"]) * kt
+    P["width_side"] = (3.4 + 0.3 * m1 - 0.2 * m2) * kt
+    P["width_top"] = (4.2 + 1.0 * m1) * kt
+    P["top_square"] = m2
     P["edge_ramp"] = 1.0 * kt
-    P["lump_amp"] = (0.6 + 0.4 * t["mass"]) * kf
+    P["lump_amp"] = (0.6 + 0.4 * m1 - 0.15 * m2) * kf
     P["lump_scale"] = 6.0 * kf
-    P["swell"] = 0.12 + 0.1 * t["mass"]
+    P["swell"] = 0.12 + 0.1 * m1 - 0.04 * m2
     # 5 shards: one intensity for depth, coverage, cell size and crispness
     P["shard_depth"] = 0.15 + 0.45 * t["shards"]
     P["shard_coverage"] = 0.35 + 0.35 * t["shards"]
