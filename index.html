@@ -367,9 +367,14 @@ const META = {
   flow:   { label: 'Flow',   ends: ['still', 'drift'],
             word: (t, k) => 'Sway ' + ((0.15 + 0.75 * t) * k).toFixed(1) + '\u00a0mm' },
   mass:   { label: 'Mass',   ends: ['fine', 'square'],
-            // mirrors map_controls: 0-50 heavier top, 50-70 the top squares off, holds above 70
-            word: (t, k, kt) => t <= 0.5 ? 'Wall ' + ((2.9 + 1.6 * t) * kt).toFixed(1) + '\u00a0mm'
-                              : 'Square top ' + Math.round(100 * Math.min(1, (t - 0.5) / 0.2)) + '%' },
+            // mirrors map_controls: UI 0-83 reaches engine mass 50, then
+            // UI 83-100 squares off the top and holds at engine mass 60
+            word: (t, k, kt) => {
+              const mass = t * 60;
+              return mass <= 50
+                ? 'Wall ' + ((2.9 + 0.8 * (mass / 50)) * kt).toFixed(1) + '\u00a0mm'
+                : 'Square top ' + Math.round(100 * Math.min(1, (mass - 50) / 10)) + '%';
+            } },
   shards: { label: 'Shards', ends: ['clean', 'shattered'],
             word: t => Math.round(35 + 35 * t) + '%\u00a0chipped' },
  },
