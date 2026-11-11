@@ -2078,7 +2078,8 @@ def _num(v, default, lo, hi):
 
 SEEDS = ("form_seed", "cuts_seed", "flow_seed", "mass_seed", "shards_seed")
 SEED_MAX = 99999
-MASS_SQUARE_SPAN = 20.0    # mass 50 -> 70 squares off the top fully; above 70 it holds
+MASS_UI_TO_ENGINE = 0.60  # UI 0-100 maps to the original engine range 0-60
+MASS_SQUARE_SPAN = 10.0    # engine mass 50 -> 60 squares off the top fully
 
 
 def map_controls(form=50, cuts=50, flow=50, mass=50, shards=50,
@@ -2097,10 +2098,11 @@ def map_controls(form=50, cuts=50, flow=50, mass=50, shards=50,
     for name, v in zip(SEEDS, (form_seed, cuts_seed, flow_seed, mass_seed, shards_seed)):
         c[name] = int(round(_num(v, 0, 0, SEED_MAX)))
     t = dict((k, c[k] / 100.0) for k in CONTROLS)
-    # mass has two halves: 0-50 slim -> heavy; 50-70 squares off the top while
-    # the sides and lumps thin a little; above 70 it holds (more is too much)
-    m1 = min(c["mass"], 50.0) / 50.0
-    m2 = min(max(c["mass"] - 50.0, 0.0), MASS_SQUARE_SPAN) / MASS_SQUARE_SPAN
+    # engine mass has two halves: 0-50 slim -> heavy; 50-60 squares off the
+    # top while the sides and lumps thin a little; above 60 it holds.
+    mass_engine = c["mass"] * MASS_UI_TO_ENGINE
+    m1 = min(mass_engine, 50.0) / 50.0
+    m2 = min(max(mass_engine - 50.0, 0.0), MASS_SQUARE_SPAN) / MASS_SQUARE_SPAN
     P = dict(FIXED)
     P["ring_size"] = c["ring_size"]
     P["master_seed"] = 0
