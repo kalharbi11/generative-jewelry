@@ -1,49 +1,81 @@
 name: Agent job
 
-# Optional async lane: the repo owner comments a slash command on an issue (/explore, /optimize,
-# /tech-review, /site-review, /concept-review, /ask); a short `claude -p` job runs on a GitHub-hosted
-# runner with the owner's Claude subscription token and replies on the issue. See docs/async-jobs.md.
+# Optional async lane: the repo owner comments a slash command on an issue; a short job runs on a
+# GitHub-hosted runner and replies on the issue. See docs/async-jobs.md.
+#   /check <seed> [ring]            scripted review only (studio.py review): no model, no secret used
+#   /review <seed> [ring] [model]   the scripted review, then ONE capped `claude -p` pass writes the report
+#   /explore, /optimize, /tech-review, /site-review, /concept-review, /ask: one `claude -p` job
+# Also by hand (Actions tab, "Run workflow"): seed, ring, with model yes/no -> /review or /check.
 #
-# SECURITY: this repo is PUBLIC, so anyone can comment on an issue. The job-level `if` below
-# (author_association == 'OWNER') is the security boundary: for everyone else the job is skipped
-# before any step runs and before the secret is touched. Do not loosen it. Comment text and issue
-# title/body are untrusted input: they only ever reach scripts through `env:`, never through `${{ }}`
-# inside a `run:` block.
-# Pushes to main auto-deploy to the live server (deploy.yml), so this workflow only ever pushes
-# a branch agent/<issue>-<command> and opens a pull request.
+# SECURITY: this repo is PUBLIC, so anyone can comment on an issue. The `if` on the first job
+# (author_association == 'OWNER', or a dispatch by the repo owner) is the security boundary: for everyone
+# else nothing runs and no secret is touched. Do not loosen it. Comment text and issue title/body are
+# untrusted input: they only ever reach scripts through `env:`, never through `${{ }}` inside `run:`.
+#
+# Two jobs, so nothing the model step does can reach a token that can write the repo:
+#   run      read-only repository token, checkout without credentials. Installs, the scripted review,
+#            the model step, then a patch of the changes. After the model step no step uses a token.
+#   publish  a fresh runner with write permission. It never runs repository code: it applies the
+#            patch (protected paths dropped), pushes an agent/<issue>-<command> branch, opens a pull
+#            request, and posts the reply. Pushes to main auto-deploy (deploy.yml), so never main.
 
 on:
   issue_comment:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed (folder name under seeds/)"
+        required: true
+        default: rock
+      ring:
+        description: "Ring: a specimen code or control=value words (empty = all 50)"
+        required: false
+        default: ""
+      with_model:
+        description: "Add the model pass (/review) or scripted only (/check)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 concurrency:
-  group: agent-${{ github.event.issue.number }}
+  group: agent-${{ github.event.issue.number || github.run_id }}
   cancel-in-progress: false
 
 jobs:
-  agent:
+  run:
     if: >-
-      startsWith(github.event.comment.body, '/') &&
-      !github.event.issue.pull_request &&
-      github.event.comment.author_association == 'OWNER'
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+      (github.event_name == 'issue_comment' &&
+       startsWith(github.event.comment.body, '/') &&
+       !github.event.issue.pull_request &&
+       github.event.comment.author_association == 'OWNER')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write          # only used before the model step: the reaction and a usage reply
     env:
       ISSUE: ${{ github.event.issue.number }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    outputs:
+      ok: ${{ steps.parse.outputs.ok }}
+      command: ${{ steps.parse.outputs.command }}
+      model: ${{ steps.parse.outputs.model }}
+      edits: ${{ steps.parse.outputs.edits }}
+      claude: ${{ steps.claude.outcome }}
+      artifact: agent-out-${{ github.run_id }}
+      artifact_url: ${{ steps.artifact.outputs.artifact-url }}
     steps:
       - name: React to the comment
+        if: github.event_name == 'issue_comment'
         env:
           GH_TOKEN: ${{ github.token }}
           COMMENT_ID: ${{ github.event.comment.id }}
         run: gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=eyes || true
 
-      # No stored git credentials: the model step below must not be able to push.
+      # No stored git credentials anywhere in this job.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -59,25 +91,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMMENT_BODY: ${{ github.event.comment.body }}
+          IN_SEED: ${{ inputs.seed }}
+          IN_RING: ${{ inputs.ring }}
+          IN_MODEL: ${{ inputs.with_model }}
         run: |
           mkdir -p agent-out
-          # agent-out/ is never committed
-          echo "agent-out/" >> .git/info/exclude
+          echo "agent-out/" >> .git/info/exclude      # never committed
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$IN_MODEL" = "true" ]; then cmd=review; else cmd=check; fi
+            COMMENT_BODY="/$cmd $IN_SEED $IN_RING"
+          fi
           set +e
           printf '%s' "$COMMENT_BODY" | python tools/agent_job.py parse > agent-out/job.json
           rc=$?
           set -e
           if [ "$rc" -ne 0 ]; then
-            gh issue comment "$ISSUE" --body-file agent-out/job.json
+            if [ -n "$ISSUE" ]; then gh issue comment "$ISSUE" --body-file agent-out/job.json; fi
+            cat agent-out/job.json >> "$GITHUB_STEP_SUMMARY"
             echo "ok=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           {
             echo "ok=true"
             echo "command=$(jq -r .command agent-out/job.json)"
-            echo "model=$(jq -r .model agent-out/job.json)"
+            echo "model=$(jq -r '.model // "none"' agent-out/job.json)"
             echo "budget=$(jq -r .budget_usd agent-out/job.json)"
             echo "edits=$(jq -r .edits agent-out/job.json)"
+            echo "scripted=$(jq -r .scripted agent-out/job.json)"
+            echo "needs_model=$(jq -r .needs_model agent-out/job.json)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Python requirements
@@ -88,36 +129,41 @@ jobs:
         if: steps.parse.outputs.ok == 'true'
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: studio/package.json
 
       - name: Studio dependencies
         if: steps.parse.outputs.ok == 'true'
         working-directory: studio
         run: |
           npm install --no-audit --no-fund
-          # shot.js does require('playwright'); install it here without touching package.json
-          npm install --no-save --no-audit --no-fund playwright
+          # shot.js does require('playwright'); pinned here, package.json stays three-only
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
 
       - uses: actions/cache@v4
         if: steps.parse.outputs.ok == 'true'
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('studio/package.json') }}
+          key: playwright-${{ runner.os }}-1.63.0
 
       - name: Playwright chromium
         if: steps.parse.outputs.ok == 'true'
         working-directory: studio
         run: npx playwright install --with-deps chromium
 
+      # Layer A of /check and /review: studio.py review, zero tokens. Results in agent-out/review/.
+      - name: Scripted review
+        if: steps.parse.outputs.scripted == 'true'
+        env:
+          STUDIO_PYTHON: python
+        run: python tools/agent_job.py scripted --job agent-out/job.json --out agent-out/review
+
       - name: Install Claude Code
-        if: steps.parse.outputs.ok == 'true'
+        if: steps.parse.outputs.needs_model == 'true'
         run: |
           curl -fsSL https://claude.ai/install.sh | bash -s stable
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build the prompt
-        if: steps.parse.outputs.ok == 'true'
+        if: steps.parse.outputs.needs_model == 'true'
         env:
           # Only the owner's own issue text goes into the prompt. On an issue opened by
           # someone else the text could carry instructions for the model, so it is left out.
@@ -129,11 +175,12 @@ jobs:
       # The turn cap is stated in the prompt; the hard caps are the dollar budget and the job timeout.
       - name: Run claude
         id: claude
-        if: steps.parse.outputs.ok == 'true'
+        if: steps.parse.outputs.needs_model == 'true'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           MODEL: ${{ steps.parse.outputs.model }}
           BUDGET: ${{ steps.parse.outputs.budget }}
+          STUDIO_PYTHON: python
           DISABLE_AUTOUPDATER: "1"
           CLAUDE_CODE_AUTO_COMPACT_WINDOW: "200000"
           CLAUDE_CODE_SUBAGENT_MODEL: haiku
@@ -150,49 +197,95 @@ jobs:
           echo "claude exit $rc"
           exit "$rc"
 
-      - name: Usage line and reply fallback
-        id: usage
+      - name: Usage line, reply fallback, patch
         if: always() && steps.parse.outputs.ok == 'true'
         env:
           COMMAND: ${{ steps.parse.outputs.command }}
           MODEL: ${{ steps.parse.outputs.model }}
           CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          EDITS: ${{ steps.parse.outputs.edits }}
         run: |
-          python tools/agent_job.py usage --issue "$ISSUE" --command "$COMMAND" --model "$MODEL" \
-            --result agent-out/result.json | tee agent-out/usage.txt
+          if [ "$CLAUDE_OUTCOME" = "skipped" ]; then
+            echo "no model (scripted only)" > agent-out/usage.txt
+          else
+            python tools/agent_job.py usage --issue "${ISSUE:-dispatch}" --command "$COMMAND" --model "$MODEL" \
+              --result agent-out/result.json | tee agent-out/usage.txt
+          fi
           if [ ! -s agent-out/reply.md ] && [ "$CLAUDE_OUTCOME" = "success" ]; then
             jq -r '.result // empty' agent-out/result.json > agent-out/reply.md || true
           fi
+          # the edit commands hand their changes to the publish job as a patch (it applies it with
+          # protected paths dropped again); nothing is committed or pushed from this job
+          if [ "$EDITS" = "true" ] && [ "$CLAUDE_OUTCOME" = "success" ]; then
+            git add -A -- . ':!agent-out'
+            git diff --cached --binary -- . ':!.github' ':!tools' ':!setup.sh' ':!deploy' > agent-out/changes.patch || true
+          fi
+          # the large export STLs stay out of the artifact; the report, sheets and log go in
+          find agent-out -name '*.stl' -delete
 
       - uses: actions/upload-artifact@v4
         id: artifact
         if: always() && steps.parse.outputs.ok == 'true'
         with:
-          name: agent-out-${{ github.event.issue.number }}-${{ github.run_id }}
+          name: agent-out-${{ github.run_id }}
           path: |
             agent-out/
             !agent-out/stderr.txt
           if-no-files-found: ignore
 
-      - name: Commit to a branch and open a pull request
+  publish:
+    needs: run
+    if: always() && needs.run.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      COMMAND: ${{ needs.run.outputs.command }}
+      RUN_RESULT: ${{ needs.run.result }}
+      CLAUDE_OUTCOME: ${{ needs.run.outputs.claude }}
+      ARTIFACT_URL: ${{ needs.run.outputs.artifact_url }}
+      BASE: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.run.outputs.artifact }}
+          path: agent-out
+        continue-on-error: true
+
+      - name: Branch and pull request from the patch
         id: pr
-        if: steps.claude.outcome == 'success' && steps.parse.outputs.edits == 'true'
+        if: needs.run.outputs.edits == 'true' && needs.run.outputs.claude == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMAND: ${{ steps.parse.outputs.command }}
         run: |
-          # Whatever the agent did, it may not change these.
-          git checkout -- .github tools setup.sh deploy 2>/dev/null || true
-          git clean -fdq -- .github tools setup.sh deploy
-          if [ -z "$(git status --porcelain)" ]; then echo "no changes"; exit 0; fi
+          echo "agent-out/" >> .git/info/exclude
+          p=agent-out/changes.patch
+          if [ ! -s "$p" ]; then echo "no changes"; exit 0; fi
+          # whatever the patch says, it may not touch these, nor anything under .git
+          if git apply --numstat "$p" | cut -f3 | grep -E '(^|/)\.git(/|$)'; then
+            echo "patch touches .git: refused"; exit 1
+          fi
+          git apply --index --exclude='.github/*' --exclude='tools/*' --exclude=setup.sh --exclude='deploy/*' "$p"
+          if git diff --cached --name-only | grep -E '^(\.github|tools|deploy)/|^setup\.sh$'; then
+            echo "patch touches a protected path: refused"; exit 1
+          fi
+          if git diff --cached --quiet; then echo "no changes left"; exit 0; fi
           branch="agent/${ISSUE}-${COMMAND}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
-          git add -A
           git commit -q -m "agent: /${COMMAND} from issue #${ISSUE}"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
-          url=$(gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+          url=$(gh pr create --base "$BASE" --head "$branch" \
             --title "agent: /${COMMAND} (issue #${ISSUE})" \
             --body "Created by the async agent job for #${ISSUE}. Run: ${RUN_URL}" 2>/dev/null \
             || gh pr list --head "$branch" --json url -q '.[0].url')
@@ -200,27 +293,28 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Post the reply
-        if: steps.claude.outcome == 'success' && steps.parse.outputs.ok == 'true'
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
           BRANCH: ${{ steps.pr.outputs.branch }}
           PR_URL: ${{ steps.pr.outputs.url }}
         run: |
-          [ -s agent-out/reply.md ] || echo "(The job finished but wrote no reply.)" > agent-out/reply.md
+          mkdir -p agent-out
+          if [ "$RUN_RESULT" != "success" ] || [ "$CLAUDE_OUTCOME" = "failure" ]; then
+            printf 'The agent job failed (%s). ' "$COMMAND" > agent-out/comment.md
+          elif [ -s agent-out/reply.md ]; then
+            cp agent-out/reply.md agent-out/comment.md
+          else
+            echo "(The job finished but wrote no reply.)" > agent-out/comment.md
+          fi
           {
-            cat agent-out/reply.md
             printf '\n\n---\n'
             printf 'Run: %s\n' "$RUN_URL"
-            [ -n "$ARTIFACT_URL" ] && printf 'Artifact (screenshots, files): %s\n' "$ARTIFACT_URL"
+            [ -n "$ARTIFACT_URL" ] && printf 'Artifact (report, sheets, files): %s\n' "$ARTIFACT_URL"
             [ -n "$PR_URL" ] && printf 'Branch `%s`, pull request: %s\n' "$BRANCH" "$PR_URL"
             printf 'Usage: %s\n' "$(cat agent-out/usage.txt 2>/dev/null)"
-          } > agent-out/comment.md
-          gh issue comment "$ISSUE" --body-file agent-out/comment.md
-
-      - name: Post a failure note
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh issue comment "$ISSUE" --body "The agent job failed. Run log: ${RUN_URL}"
+          } >> agent-out/comment.md
+          if [ -n "$ISSUE" ]; then
+            gh issue comment "$ISSUE" --body-file agent-out/comment.md
+          fi
+          cat agent-out/comment.md >> "$GITHUB_STEP_SUMMARY"

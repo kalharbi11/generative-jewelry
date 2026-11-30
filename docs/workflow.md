@@ -29,6 +29,14 @@ In a session without the Agent tool, the lead designer does the job itself with 
 | `tech-review` | castability and production check before going live | "tech-review: desert, all controls and sizes 3 and 16" |
 | `site-review` | fit with the site and server after control or build-time changes | "site-review: rock after the mass change" |
 
+## Checks that cost no tokens
+* `python studio/studio.py check --quick` builds every seed at default and at extremes (about a
+  minute) and fails on a build error or a wall under the floor. It also runs on every pull request.
+* `python studio/studio.py review <ring>` writes a report folder in 2 to 3 minutes: numbers,
+  extremes, a sweep sheet per control, timings, the page-readout check, and a pass/warn/fail table.
+  Add `--before <stl or ring>` for a same-form verdict. Hand the report to a reviewer instead of
+  letting the reviewer render.
+
 ## Fast loop (one session, studio tool)
 
 1. The lead designer reads `CLAUDE.md`, then the seed's `SEED.md`, `LOOK.md` and the top of `NOTES.md`.
@@ -50,7 +58,9 @@ subscription, then replies on the issue. Use it for work that can wait a few min
 | `/explore rock <brief>` | the seed expert tries the brief; changes arrive as a pull request |
 | `/optimize rock` | optimizer proposals, written to the seed's `NOTES.md` |
 | `/tech-review rock`, `/site-review rock` | a review, no code changes |
-| `/concept-review rock` | a design critique, no code changes (should use `design-lead.md`; until `tools/agent_job.py` points to it, it runs without a role file) |
+| `/concept-review rock` | a design critique by the design lead, no code changes |
+| `/check rock [ring code]` | the scripted review only: no model, no tokens; posts the pass/warn/fail table |
+| `/review rock [ring code]` | the scripted review, then one capped model pass; one final report with a verdict |
 | `/ask <question>` | one cheap answer about the repo |
 
 Setup, caps and safety notes: [`async-jobs.md`](async-jobs.md). It works only after

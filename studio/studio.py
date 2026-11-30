@@ -12,13 +12,20 @@ server.py, so what you see is exactly what the website would show.
   python studio/studio.py compare before.stl + rock cuts=60   (A + B: .stl path or ring)
   python studio/studio.py bench rock desert --runs 3
   python studio/studio.py sweep rock cuts --steps 0,25,50,75,100 --views hero,top
+  python studio/studio.py build rock + desert --brief
+  python studio/studio.py check                   (no-model castability check of every seed; CI runs it)
+  python studio/studio.py review rock cuts=80     (scripted review folder: report.md + sheets)
   python studio/studio.py stop
+
+Views: names (hero, top, under, detail, ...) or x/y/z directions, comma separated, each optionally @k
+(distance factor): --views detail,under,1/0.2/0.5@0.6
 
 compare  exports rings to studio/.cache/, then runs studio/meshcmp.py: volume, area, surface
          distance both ways, watertightness, and a verdict ("same form" = p95 < --tol mm and
          volume within 0.5%). Use it to prove a faster generator still makes the same ring.
-bench    cold live builds: the server is restarted before every run so its result cache cannot
-         answer, then one production /export. Prints min/median ms, faces, STL bytes, peak RSS.
+bench    cold live builds: the server is restarted before every run (empty result cache) and a decoy
+         build at another size replaces the stage caches its warm-up filled; then one production
+         /export. Prints min/median ms, faces, STL bytes, peak RSS.
 sweep    one contact sheet, one row per step of one control, plus a line of numbers per step.
 
 A ring is written as   <design>[:<specimen code>] [control=0..100] [control_seed=N] [size=N]
@@ -94,7 +101,7 @@ def ensure_server():
     stop()
     env = dict(os.environ, PORT=str(PORT), HOST="127.0.0.1", FIELD="0")
     env.pop("EXPORT_KEY", None)
-    py = os.environ.get("STUDIO_PYTHON") or shutil.which("pypy3") or sys.executable
+    py = os.environ.get("STUDIO_PYTHON") or shutil.which("pypy3") or sys.executable   # see server_python()
     log = open(LOG, "w")
     started = time.time()
     p = subprocess.Popen([py, os.path.join(ROOT, "server.py")], cwd=ROOT, env=env, stdout=log, stderr=log,
@@ -186,19 +193,40 @@ def cmd_info(a):
                                   for d in sp["designs"]))
 
 
+def build_info(design, vals, label, client="studio"):
+    """one live build (/generate) -> the server's info dict plus ring, wall_ms, mesh_bytes.
+    A failed build gives {"ring", "ok": False, "error"} instead of raising."""
+    t0 = time.time()
+    try:
+        body, hdr = http("/generate", {"design": design, "params": vals, "client": client})
+    except urllib.error.HTTPError as e:
+        return {"ring": label, "ok": False, "error": "HTTP %d: %s" % (e.code, e.read().decode()[:600])}
+    except (urllib.error.URLError, OSError) as e:
+        return {"ring": label, "ok": False, "error": "no answer: %s" % e}
+    info = json.loads(urllib.parse.unquote(hdr.get("X-Info", "%7B%7D")))
+    info.update(ring=label, wall_ms=int((time.time() - t0) * 1000), mesh_bytes=len(body))
+    return info
+
+
+def brief_line(i):
+    """one line of the key numbers of a build_info() result"""
+    if not i.get("ok", True):
+        return "%s  FAILED  %s" % (i["ring"], i.get("error"))
+    bw = i.get("band_width_mm") or ["?", "?"]
+    return "%s  %sg silver  wall %s (floor %s)  width %s-%s  %s faces  %s ms%s" % (
+        i["ring"], (i.get("weight_g") or {}).get("silver925", "?"), i.get("min_wall_mm"),
+        i.get("min_wall_floor_mm"), bw[0], bw[-1], i.get("faces"), i.get("wall_ms"),
+        " (cached)" if i.get("cached") else "")
+
+
 def cmd_build(a):
-    for design, vals, label in split_rings(a.ring):
-        t0 = time.time()
-        try:
-            body, hdr = http("/generate", {"design": design, "params": vals, "client": "studio"})
-        except urllib.error.HTTPError as e:
-            print(label, "FAILED", e.code, e.read().decode()[:600])
-            continue
-        info = json.loads(urllib.parse.unquote(hdr.get("X-Info", "%7B%7D")))
-        info["wall_ms"] = int((time.time() - t0) * 1000)
-        info["mesh_bytes"] = len(body)
-        print(label)
-        print(json.dumps(info, indent=1, sort_keys=True))
+    infos = [build_info(d, v, l) for d, v, l in split_rings(a.ring)]
+    if a.brief:
+        print("\n".join(brief_line(i) for i in infos))
+    else:       # pure JSON: one object for one ring, a list for several
+        print(json.dumps(infos[0] if len(infos) == 1 else infos, indent=1, sort_keys=True))
+    if not all(i.get("ok", True) for i in infos):
+        sys.exit(1)
 
 
 def cmd_stl(a):
@@ -208,8 +236,8 @@ def cmd_stl(a):
     print("%s -> %s (%d bytes, %d triangles)" % (label, out, n, (n - 84) // 50))
 
 
-def shot_sheet(rings, views, size, out=None):
-    """render rows of (design, vals, label) to one PNG; prints its path and one line per row"""
+def render_sheet(rings, views, size, out=None):
+    """render rows of (design, vals, label) to one PNG -> (path, rows of {label, info}); raises on failure"""
     if not os.path.isdir(os.path.join(HERE, "node_modules", "three")):
         subprocess.run(["npm", "install", "--no-audit", "--no-fund", "--silent"], cwd=HERE, check=True)
     os.makedirs(os.path.join(CACHE, "shots"), exist_ok=True)
@@ -218,10 +246,18 @@ def shot_sheet(rings, views, size, out=None):
                specs=[dict(label=label, hash=hash_of(d, label)) for d, _v, label in rings])
     r = subprocess.run(["node", os.path.join(HERE, "shot.js"), json.dumps(job)], capture_output=True, text=True)
     if r.returncode:
-        sys.exit("shot failed: " + r.stderr.strip() + "\n" + tail_log(8))
-    res = json.loads(r.stdout.strip().splitlines()[-1])
+        raise RuntimeError("shot failed: " + r.stderr.strip() + "\n" + tail_log(8))
+    return out, json.loads(r.stdout.strip().splitlines()[-1])["rows"]
+
+
+def shot_sheet(rings, views, size, out=None):
+    """render_sheet(), then print its path and one line of numbers per row"""
+    try:
+        out, rows = render_sheet(rings, views, size, out)
+    except RuntimeError as e:
+        sys.exit(str(e))
     print(out)
-    for row in res["rows"]:
+    for row in rows:
         i = row["info"] or {}
         keep = dict((k, i[k]) for k in ("weight_g", "min_wall_mm", "band_width_mm", "ms") if k in i)
         print(" ", row["label"], json.dumps(keep))
@@ -233,7 +269,6 @@ def cmd_shot(a):
 
 def cmd_sweep(a):
     steps = [int(x) for x in a.steps.split(",")]
-    spec_of(a.design)
     rings = [parse_ring([a.design] + a.extra + ["%s=%d" % (a.control, v)]) for v in steps]
     shot_sheet(rings, a.views, a.size, a.out)
 
@@ -293,27 +328,46 @@ def tree_rss_kb(root_pid):
     return total
 
 
-def cmd_bench(a):
-    for design, vals, label in split_rings(a.ring):
-        times, info, rss = [], {}, 0
-        for _ in range(a.runs):
-            stop()
-            ensure_server()
-            t0 = time.time()
-            body, hdr = http("/generate", {"design": design, "params": vals, "client": "studio-bench"})
-            times.append((time.time() - t0) * 1000)
-            info = json.loads(urllib.parse.unquote(hdr.get("X-Info", "%7B%7D")))
-            rss = max(rss, tree_rss_kb(json.load(open(STATE))["pid"]) or 0)
+def decoy(vals):
+    """the same ring at another size: building it first replaces every stage cache (all stages depend on
+    the size), including the stages server.py's warm-up pre-built for the default ring"""
+    d = dict(vals)
+    d["ring_size"] = vals["ring_size"] + (1.0 if vals["ring_size"] <= 12 else -1.0)
+    return d
+
+
+def bench_ring(design, vals, runs=3, export=True):
+    """cold live build times (fresh server, stage caches replaced by a decoy build) and one export"""
+    times, info, rss = [], {}, 0
+    for _ in range(runs):
+        stop()
+        ensure_server()
+        http("/generate", {"design": design, "params": decoy(vals), "client": "studio-bench-decoy"})
+        t0 = time.time()
+        _body, hdr = http("/generate", {"design": design, "params": vals, "client": "studio-bench"})
+        times.append((time.time() - t0) * 1000)
+        info = json.loads(urllib.parse.unquote(hdr.get("X-Info", "%7B%7D")))
+        rss = max(rss, tree_rss_kb(json.load(open(STATE))["pid"]) or 0)
+    row = {"live_ms_min": round(min(times)), "live_ms_median": round(sorted(times)[len(times) // 2]),
+           "runs": runs, "faces": info.get("faces"), "server_python": server_python()}
+    if export:
         t0 = time.time()
         body, _ = http("/export", {"design": design, "params": vals}, timeout=1800)
-        export_ms = (time.time() - t0) * 1000
+        row.update(export_ms=round((time.time() - t0) * 1000), stl_bytes=len(body),
+                   stl_triangles=(len(body) - 84) // 50)
         rss = max(rss, tree_rss_kb(json.load(open(STATE))["pid"]) or 0)
-        row = {"live_ms_min": round(min(times)), "live_ms_median": round(sorted(times)[len(times) // 2]),
-               "runs": a.runs, "faces": info.get("faces"), "export_ms": round(export_ms),
-               "stl_bytes": len(body), "stl_triangles": (len(body) - 84) // 50}
-        if rss:
-            row["peak_rss_mb"] = round(rss / 1024)
-        print(label, json.dumps(row))
+    if rss:
+        row["peak_rss_mb"] = round(rss / 1024)
+    return row
+
+
+def server_python():
+    return os.path.basename(os.environ.get("STUDIO_PYTHON") or shutil.which("pypy3") or sys.executable)
+
+
+def cmd_bench(a):
+    for design, vals, label in split_rings(a.ring):
+        print(label, json.dumps(bench_ring(design, vals, a.runs, not a.no_export)))
 
 
 def main():
@@ -328,6 +382,7 @@ def main():
     p.add_argument("--runs", type=int, default=3, help="live builds per ring (default 3). The private server is "
                    "restarted before each run so the server's result cache cannot answer; the time is the "
                    "/generate request only, on a freshly started server")
+    p.add_argument("--no-export", action="store_true", help="skip the production export")
     p = sub.add_parser("sweep", help="contact sheet of one control: sweep <design> <control> [--steps ...]")
     p.add_argument("design")
     p.add_argument("control")
@@ -336,11 +391,25 @@ def main():
     p.add_argument("--views", default="hero,top")
     p.add_argument("--size", type=int, default=384, help="pixels per view (default 384)")
     p.add_argument("-o", "--out")
+    p = sub.add_parser("check", help="no-model castability check of every seed: check [design ...] [--quick]")
+    p.add_argument("design", nargs="*", help="designs to check (default: every available one)")
+    p.add_argument("--quick", action="store_true", help="export only the default ring (not all-100 at size 3)")
+    p.add_argument("--no-export", action="store_true", help="live builds only, no watertight exports")
+    p = sub.add_parser("review", help="scripted review folder: review <ring> [-o dir] [--before stl|ring]")
+    p.add_argument("ring", nargs="+")
+    p.add_argument("-o", "--out", help="folder (default studio/.cache/review/<design>_<time>/)")
+    p.add_argument("--before", help="an .stl path or a ring in quotes, to compare against")
+    p.add_argument("--views", default="hero,front,under,detail", help="views of the ring sheet")
+    p.add_argument("--size", type=int, default=256, help="pixels per view (default 256)")
+    p.add_argument("--runs", type=int, default=2, help="cold live builds for timing (default 2)")
+    p.add_argument("--no-shots", action="store_true", help="skip all sheets (no browser needed)")
     for name in ("info", "build", "stl", "shot"):
         p = sub.add_parser(name)
         p.add_argument("ring", nargs="+")
         if name in ("stl", "shot"):
             p.add_argument("-o", "--out")
+        if name == "build":
+            p.add_argument("--brief", action="store_true", help="one line of key numbers per ring")
         if name == "shot":
             p.add_argument("--views", default="hero,front,top,detail")
             p.add_argument("--size", type=int, default=384, help="pixels per view (default 384)")
@@ -349,6 +418,9 @@ def main():
     if a.cmd == "stop":
         return stop()
     ensure_server()
+    if a.cmd in ("check", "review"):
+        import review
+        return getattr(review, "cmd_" + a.cmd)(a)
     {"info": cmd_info, "build": cmd_build, "stl": cmd_stl, "shot": cmd_shot, "compare": cmd_compare,
      "bench": cmd_bench, "sweep": cmd_sweep}[a.cmd](a)
 

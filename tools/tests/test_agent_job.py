@@ -49,9 +49,64 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(self.p("/optimize desert haiku")["model"], "haiku")
 
     def test_reviews_no_edits(self):
-        for c in ("tech-review", "site-review", "concept-review"):
+        for c, role in (("tech-review", "tech-review"), ("site-review", "site-review"),
+                        ("concept-review", "design-lead")):
             j = self.p("/%s rock" % c)
-            self.assertEqual((j["role"], j["edits"], j["max_turns"]), (c, False, 40))
+            self.assertEqual((j["role"], j["edits"], j["max_turns"]), (role, False, 40))
+
+    def test_roles_exist_in_repo(self):
+        # every role a command names must be a real file in .claude/agents/ of this repository
+        for c, (role, *_rest) in aj.COMMANDS.items():
+            for r in ([role.format(seed=s) for s in aj.seeds(aj.ROOT) if aj.SEED_RE.match(s)] if role else []):
+                self.assertTrue(os.path.isfile(aj.role_file(aj.ROOT, r)), "/%s needs .claude/agents/%s.md" % (c, r))
+        for _t, r in aj.REVIEW_ROLES:
+            self.assertTrue(os.path.isfile(aj.role_file(aj.ROOT, r)), r)
+
+    def test_check_and_review(self):
+        j = self.p("/check rock")
+        self.assertEqual((j["ring"], j["model"], j["scripted"], j["needs_model"]), (["rock"], None, True, False))
+        j = self.p("/check desert 50-59-84-17-51/0.3.0.0.0/8.5 lace=70 size=7.25")
+        self.assertEqual(j["ring"], ["desert:50-59-84-17-51/0.3.0.0.0/8.5", "lace=70", "size=7.25"])
+        self.assertEqual(self.p("/check rock:10-20-30-40-50")["ring"], ["rock:10-20-30-40-50"])
+        j = self.p("/review rock cuts=80 opus")
+        self.assertEqual((j["ring"], j["model"], j["needs_model"], j["edits"]), (["rock", "cuts=80"], "opus", True, False))
+        self.assertEqual(self.p("/review rock")["model"], "sonnet")
+        for bad in ("/check", "/check rock; rm -rf /", "/check rock $(id)", "/check rock cuts=80`x`",
+                    "/check rock 1-2-3 4-5-6", "/review rock please look", "/tech-review rock:1-2-3"):
+            with self.assertRaises(aj.UsageError, msg=bad):
+                self.p(bad)
+
+    def test_review_prompt_inlines_three_briefs(self):
+        for r in ("tech-review", "site-review", "design-lead"):
+            with open(os.path.join(self.root, ".claude", "agents", r + ".md"), "w") as f:
+                f.write("---\nname: %s\n---\nBRIEF %s\n" % (r, r))
+        j = self.p("/review rock cuts=80")
+        text = aj.build_prompt(j, "", "", self.root)
+        for r in ("BRIEF tech-review", "BRIEF site-review", "BRIEF design-lead", "agent-out/review/report.md",
+                  "`rock cuts=80`", "**Verdict:**", "Do not edit any repository files"):
+            self.assertIn(r, text)
+        self.assertNotIn("## Issue", text)
+
+    def test_run_scripted_check_reply(self):
+        out = os.path.join(self.root, "agent-out", "review")
+        seen = {}
+
+        def fake_run(cmd, cwd, stdout, stderr):
+            seen["cmd"] = cmd
+            os.makedirs(out, exist_ok=True)
+            with open(os.path.join(out, "report.md"), "w") as f:
+                f.write("# Review: `x`\n\nOverall: **WARN**\n\n| section | result |\n|---|---|\n| a | WARN |\n\n## a\n\nbody\n")
+
+            class R:
+                returncode = 0
+            return R()
+        rc = aj.run_scripted(self.p("/check rock cuts=80"), out, self.root, run=fake_run)
+        self.assertEqual(rc, 0)
+        self.assertEqual(seen["cmd"][-5:], ["review", "rock", "cuts=80", "-o", out])
+        with open(os.path.join(self.root, "agent-out", "reply.md")) as f:
+            reply = f.read()
+        self.assertIn("| a | WARN |", reply)
+        self.assertNotIn("body", reply)
 
     def test_errors(self):
         for bad in ("/nope x", "/explore ghost idea", "/explore", "/ask", "/tech-review ../x", "hello", "/explore rock"):

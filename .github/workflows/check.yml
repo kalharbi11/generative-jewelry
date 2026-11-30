@@ -1,0 +1,50 @@
+name: Check
+
+# No model, no secrets: unit tests, then every seed built at default, all-0, all-100 and ring sizes
+# 3 and 16, plus a watertight production export of each default ring (`studio.py check --quick`).
+# Runs on pull requests and on pushes to any branch except main (main deploys; see deploy.yml).
+# About 3 to 5 minutes. The same check by hand: python studio/studio.py check
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Python requirements
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: |
+          python -m unittest discover -s studio/tests -v
+          python -m unittest discover -s tools/tests -v
+
+      - name: Seed check
+        env:
+          STUDIO_PYTHON: python
+        run: python studio/studio.py check --quick
+
+      - name: Server log on failure
+        if: failure()
+        run: tail -n 60 studio/.cache/server.log || true

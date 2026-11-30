@@ -88,18 +88,25 @@ const VIEWS = {
     }
     rows.push({ label: spec.label, shots, info });
   }
-  // contact sheet: one row per spec, one column per view, small mono labels
+  // contact sheet: per ring, a label line (ring code, full width), then one cell per view with its
+  // name in the cell's top-left corner, so long codes never run into the view names
   const sheet = await page.evaluate(async ({ rows, names, cell }) => {
-    const pad = 22, W = names.length * cell, H = rows.length * (cell + pad);
+    const pad = 18, W = Math.max(names.length * cell, 1), H = rows.length * (cell + pad);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-    g.font = '12px monospace'; g.textBaseline = 'middle';
+    g.textBaseline = 'middle';
     for (let i = 0; i < rows.length; i++) {
+      const y0 = i * (cell + pad);
+      g.font = '12px monospace'; g.fillStyle = '#111';
+      g.fillText(rows[i].label, 6, y0 + pad / 2, W - 12);
       for (let j = 0; j < names.length; j++) {
         const img = new Image(); img.src = rows[i].shots[j]; await img.decode();
-        g.drawImage(img, j * cell, i * (cell + pad) + pad);
-        g.fillStyle = '#111';
-        g.fillText((j === 0 ? rows[i].label + '   ' : '') + names[j], j * cell + 6, i * (cell + pad) + pad / 2);
+        g.drawImage(img, j * cell, y0 + pad);
+        g.font = '11px monospace';
+        const tw = Math.min(g.measureText(names[j]).width, cell - 8);
+        g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(j * cell + 2, y0 + pad + 2, tw + 6, 15);
+        g.fillStyle = '#111'; g.fillText(names[j], j * cell + 5, y0 + pad + 10, cell - 8);
+        if (j) { g.fillStyle = '#ddd'; g.fillRect(j * cell, y0 + pad, 1, cell); }
       }
     }
     return cv.toDataURL('image/png');
