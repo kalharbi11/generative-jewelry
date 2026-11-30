@@ -28,7 +28,8 @@ WELD = 1e-5
 
 def load_stl(path):
     """binary STL -> (n,3,3) float64 triangles"""
-    raw = open(path, "rb").read()
+    with open(path, "rb") as f:
+        raw = f.read()
     n = int.from_bytes(raw[80:84], "little")
     if len(raw) != 84 + 50 * n:
         sys.exit("%s: not a binary STL (size %d, header says %d triangles)" % (path, len(raw), n))

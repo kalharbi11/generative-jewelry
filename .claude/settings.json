@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python studio/studio.py:*)",
+      "Bash(python3 studio/studio.py:*)",
+      "Bash(node studio/shot.js:*)"
+    ]
+  }
+}

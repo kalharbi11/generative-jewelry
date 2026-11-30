@@ -41,7 +41,7 @@ so moving one control only reruns the stages after it. Axes as rock: ring in XZ,
   (the server itself is on PyPy). Do not install numpy into PyPy.
 * Same website API as rock: `CONTROLS`, `SEEDS`, `RING_SIZE`, `VERSION`, `map_controls`,
   `build_ring(cache=...)`, `_LRU`.
-* Voxel size by quality 0/1/2: 0.17 / 0.13 / 0.08 mm. Export is much slower than the live preview.
+* Voxel size by quality 0/1/2: 0.17 / 0.13 / 0.08 mm. Export quality takes longer than the live preview; time it.
 
 ## Castability rules enforced (in `stage_finish`, after every other step)
 * Protected core never carved: wall >= `core_t` 1.25 mm, width >= `core_w` 2.4 mm.
