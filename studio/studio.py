@@ -214,7 +214,7 @@ def shot_sheet(rings, views, size, out=None):
         subprocess.run(["npm", "install", "--no-audit", "--no-fund", "--silent"], cwd=HERE, check=True)
     os.makedirs(os.path.join(CACHE, "shots"), exist_ok=True)
     out = os.path.abspath(out or os.path.join(CACHE, "shots", time.strftime("%m%d_%H%M%S") + ".png"))
-    job = dict(base=BASE, out=out, cell=size, views=views.split(","),
+    job = dict(base=BASE, out=out, cell=size, views=[v.strip() for v in views.split(",") if v.strip()],
                specs=[dict(label=label, hash=hash_of(d, label)) for d, _v, label in rings])
     r = subprocess.run(["node", os.path.join(HERE, "shot.js"), json.dumps(job)], capture_output=True, text=True)
     if r.returncode:
@@ -244,14 +244,15 @@ def export_stl(design, vals, out):
     return len(body)
 
 
-def side_to_stl(words):
-    """one side of `compare`: an .stl path, or a ring exported to studio/.cache/"""
+def side_to_stl(words, tag):
+    """one side of `compare`: an .stl path, or a ring exported to studio/.cache/ (own file per side, so
+    `compare rock + rock` really builds twice and checks that the export repeats)"""
     if len(words) == 1 and words[0].lower().endswith(".stl"):
         if not os.path.isfile(words[0]):
             sys.exit("no such file: " + words[0])
         return words[0]
     design, vals, label = parse_ring(words)
-    out = os.path.join(CACHE, label.replace(":", "_").replace("/", "_") + ".stl")
+    out = os.path.join(CACHE, "cmp%s_%s.stl" % (tag, label.replace(":", "_").replace("/", "_")))
     export_stl(design, vals, out)
     return out
 
@@ -266,7 +267,7 @@ def cmd_compare(a):
             cur.append(w)
     if len(sides) != 2 or not all(sides):
         sys.exit("compare needs exactly two sides separated by +, e.g. compare rock + rock cuts=60")
-    paths = [side_to_stl(s) for s in sides]
+    paths = [side_to_stl(s, t) for s, t in zip(sides, "AB")]
     import meshcmp
     print(json.dumps(meshcmp.compare(paths[0], paths[1], a.tol, a.samples), separators=(",", ":")))
 

@@ -26,11 +26,17 @@ const VIEWS = {
 
 (async () => {
   const job = JSON.parse(process.argv[2]);
+  // a view is a name (hero, top, ...) or a direction x/y/z (slashes, so a comma list of views still
+  // works); either may end in @k, the distance factor (1 = the site's framing, 0.5 = twice as close)
   const views = job.views.map(v => {
-    if (VIEWS[v]) return { name: v, dir: VIEWS[v][0], k: VIEWS[v][1], up: VIEWS[v][2] || 0 };
-    const m = /^(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)(?:@([\d.]+))?$/.exec(v);   // custom: x,y,z@zoom
-    if (!m) throw new Error('unknown view "' + v + '". Views: ' + Object.keys(VIEWS).join(', ') + ' or x,y,z@dist');
-    return { name: v, dir: [+m[1], +m[2], +m[3]], k: m[4] ? +m[4] : 1, up: 0 };
+    const [base, at] = v.split('@');
+    const k = at === undefined ? null : +at;
+    if (k !== null && !(k > 0)) throw new Error('bad distance in view "' + v + '" (want @ a number > 0)');
+    if (VIEWS[base]) return { name: v, dir: VIEWS[base][0], k: k || VIEWS[base][1], up: VIEWS[base][2] || 0 };
+    const m = /^(-?[\d.]+)[\/,](-?[\d.]+)[\/,](-?[\d.]+)$/.exec(base);
+    if (!m || (+m[1] === 0 && +m[2] === 0 && +m[3] === 0))
+      throw new Error('unknown view "' + v + '". Views: ' + Object.keys(VIEWS).join(', ') + ', or x/y/z, each optionally @dist');
+    return { name: v, dir: [+m[1], +m[2], +m[3]], k: k || 1, up: 0 };
   });
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader',
     '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
