@@ -45,8 +45,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CACHE = os.path.join(HERE, ".cache")
-STATE = os.path.join(CACHE, "server.json")
 PORT = int(os.environ.get("STUDIO_PORT", "8765"))
+_SUFFIX = "" if PORT == 8765 else "-%d" % PORT     # one state and log file per private server
+STATE = os.path.join(CACHE, "server%s.json" % _SUFFIX)
+LOG = os.path.join(CACHE, "server%s.log" % _SUFFIX)
 BASE = "http://127.0.0.1:%d" % PORT
 
 
@@ -93,7 +95,7 @@ def ensure_server():
     env = dict(os.environ, PORT=str(PORT), HOST="127.0.0.1", FIELD="0")
     env.pop("EXPORT_KEY", None)
     py = os.environ.get("STUDIO_PYTHON") or shutil.which("pypy3") or sys.executable
-    log = open(os.path.join(CACHE, "server.log"), "w")
+    log = open(LOG, "w")
     started = time.time()
     p = subprocess.Popen([py, os.path.join(ROOT, "server.py")], cwd=ROOT, env=env, stdout=log, stderr=log,
                          start_new_session=True)
@@ -104,12 +106,12 @@ def ensure_server():
         if p.poll() is not None:
             break
         time.sleep(0.2)
-    sys.exit("server did not start. Last lines of studio/.cache/server.log:\n" + tail_log())
+    sys.exit("server did not start. Last lines of %s:\n%s" % (os.path.relpath(LOG, ROOT), tail_log()))
 
 
 def tail_log(n=25):
     try:
-        return "".join(open(os.path.join(CACHE, "server.log")).readlines()[-n:])
+        return "".join(open(LOG).readlines()[-n:])
     except Exception:
         return ""
 
