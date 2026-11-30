@@ -1,0 +1,60 @@
+# Seed 02: Desert
+
+Wind and heat. Dunes on a heavy top, a molten folded skin, caves and honeycomb worn into the top,
+and a lace of strands dissolving the underside. The bore stays an exact cylinder.
+
+## Controls (0-100, 50 = studio look; each has a seed `<name>_seed`, 0-99999)
+| control | physical effect |
+|---|---|
+| form | master: dune height 0.35 to 1.5 mm, top width, how far relief reaches down the sides; scales the others |
+| ridge | soft rolling dunes to knife crests: ridge mix 0.1 to 0.8, valley power, octaves 3 to 5 |
+| melt | crisp to molten: domain warp 0.3 to 1.9, softening 0.06 to 0.30 mm |
+| erosion | solid to caves (0 to 0.55) plus nested honeycomb cups |
+| lace | plain thin shank to strands and see-through gaps on the lower sides and bottom |
+
+## Engine
+A 3D density field `rho` (metal where rho > 0) on a cylindrical grid: around the ring (theta, periodic),
+across the band (y, finger axis), outward from the bore (s). Stages: band, lace, erosion, melt, finish.
+Surface nets turns `rho = 0` into a closed quad mesh. Each stage is cached by `STAGE_KEYS`,
+so moving one control only reruns the stages after it. Axes as rock: ring in XZ, finger along Y, top at +Z.
+
+## Map of `desert_ring.py` (1075 lines, current line numbers)
+| lines | section | key names |
+|---|---|---|
+| 1-52 | docstring: idea, controls, lost-wax rules | |
+| 54-70 | constants | `CONTROLS`, `SEEDS`, `QUALITY_RES` |
+| 71-185 | helpers and random | `smin`, `smax`, `_Rng`, `Perlin` (numpy) |
+| 186-296 | grid operators | `gaussian`, `edt_capped`, `connected_to`, `sample` |
+| 297-332 | grid | `Grid` |
+| 333-457 | stage 1: profile, dunes, governed weight | `profile`, `dunes`, `stage_band`, `stage_band_governed` |
+| 458-549 | stage 2: lace strands (Voronoi) | `stage_lace`, `_voronoi2` |
+| 550-671 | stage 3: caves and honeycomb | `stage_erosion`, `_caves`, `_honeycomb` |
+| 672-726 | stage 4: melt, then lost-wax finish | `stage_melt`, `stage_finish` |
+| 727-825 | surface nets, volume | `surface_nets`, `signed_volume` |
+| 826-889 | pipeline and stage cache keys | `STAGE_KEYS`, `generate` |
+| 890-977 | website layer | `FIXED`, `map_controls` 915 |
+| 978-1075 | `build_ring`, `_LRU`, `stl_bytes` | |
+
+## Runtime constraints
+* numpy only. No scipy, no `numpy.random` (use `_Rng`, so results repeat on any machine).
+* Runs on CPython. Under the server it runs in `design_worker.py` on system `python3`
+  (the server itself is on PyPy). Do not install numpy into PyPy.
+* Same website API as rock: `CONTROLS`, `SEEDS`, `RING_SIZE`, `VERSION`, `map_controls`,
+  `build_ring(cache=...)`, `_LRU`.
+* Voxel size by quality 0/1/2: 0.17 / 0.13 / 0.08 mm. Export is much slower than the live preview.
+
+## Castability rules enforced (in `stage_finish`, after every other step)
+* Protected core never carved: wall >= `core_t` 1.25 mm, width >= `core_w` 2.4 mm.
+* Metal thinner than `min_feat` 0.55 mm is removed (opening).
+* Air gaps narrower than `min_gap` 0.45 mm are closed (closing).
+* Sealed internal voids filled, floating pieces removed (`connected_to`).
+* A closed inner liner (`liner_t` 0.7 mm) keeps the bore skin solid.
+
+## Known sharp edges
+* The rules act on a voxel grid, so with a coarse grid they are only as exact as `res`.
+  Re-check wall and weight at export quality, not only in the preview.
+* `stage_band_governed` holds weight to `budget_g`; changing dune amplitude moves it.
+* Default build reports `min_wall_mm` about 1.19, a little under `core_t` 1.25. It is a grid effect;
+  watch it when touching the finish stage.
+* Lace and honeycomb are the slowest and most fragile near `min_feat`. Test lace 100 and erosion 100 together.
+* `index.html` `META` (desert) must match `map_controls()`.

@@ -128,7 +128,7 @@ def describe(tris):
     v, f = weld(tris)
     bnd, nm = edge_counts(f)
     lo, hi = tris.reshape(-1, 3).min(axis=0), tris.reshape(-1, 3).max(axis=0)
-    return {"triangles": len(tris), "vertices": len(v),
+    return {"triangles": len(tris), "vertices": len(v), "_vol": volume(tris), "_area": float(areas(tris).sum()),
             "bbox_min": [round(float(x), 4) for x in lo], "bbox_max": [round(float(x), 4) for x in hi],
             "volume_mm3": round(volume(tris), 3), "area_mm2": round(float(areas(tris).sum()), 3),
             "boundary_edges": bnd, "nonmanifold_edges": nm}, v
@@ -145,13 +145,15 @@ def compare(path_a, path_b, tol=0.02, samples=20000):
     sa, sb = sample(ta, samples), sample(tb, samples)
     dense = max(samples * 5, 100000)       # a denser reference keeps point-to-point error well under tol
     ref_a, ref_b = np.vstack([sa, sample(ta, dense, 2), va]), np.vstack([sb, sample(tb, dense, 2), vb])
+    sa_area = da["area_mm2"]
     ab, ba = nearest(ref_b, sa), nearest(ref_a, sb)
-    vol = pct(da["volume_mm3"], db["volume_mm3"])
+    vol = pct(da.pop("_vol"), db.pop("_vol"))
+    area = pct(da.pop("_area"), db.pop("_area"))
     p95 = max(float(np.percentile(ab, 95)), float(np.percentile(ba, 95)))
     same = p95 < tol and abs(vol) < 0.5
-    return {"a": da, "b": db, "volume_diff_pct": vol, "area_diff_pct": pct(da["area_mm2"], db["area_mm2"]),
+    return {"a": da, "b": db, "volume_diff_pct": vol, "area_diff_pct": area,
             "dist_a_to_b_mm": dist_stats(ab), "dist_b_to_a_mm": dist_stats(ba),
-            "samples": samples, "resolution_mm": round(float(np.sqrt(da["area_mm2"] / dense)), 4), "kdtree": "scipy" if cKDTree is not None else "numpy-grid", "tol_mm": tol,
+            "samples": samples, "resolution_mm": round(float(np.sqrt(sa_area / dense)), 4), "kdtree": "scipy" if cKDTree is not None else "numpy-grid", "tol_mm": tol,
             "verdict": "same form" if same else "different"}
 
 
