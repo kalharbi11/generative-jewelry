@@ -1,7 +1,17 @@
 # Notes for AI agents
 
 Read [`README.md`](README.md) (technical) and [`CONCEPT.md`](CONCEPT.md)
-(design intent) before changing anything.
+(design intent) before changing anything. For one seed, read
+`seeds/<name>/SEED.md` first. Workflow and helpers: `docs/workflow.md`.
+
+## Layout
+
+* `seeds/rock/` : `rock_ring.py`, `cut_worker.py`, `SEED.md`, `NOTES.md`
+* `seeds/desert/` : `desert_ring.py`, `SEED.md`, `NOTES.md`
+* `projects/rock_field/` : the class project (not a seed)
+* `server.py`, `index.html`, `design_worker.py` : the site, in the root
+* `studio/` : local build and screenshot tools (`studio/README.md`)
+* `.claude/agents/` : optional helpers
 
 ## Ground rules
 
@@ -36,4 +46,11 @@ Helper commands: `ring-url`, `ring-update`, `ring-logs`.
 ```bash
 pip install -r requirements.txt
 python server.py      # http://localhost:8000  (Rock, Desert)  and /rockfield/
+```
+
+Studio check (no browser, no port 8000; first `shot` runs `npm install` in `studio/`):
+
+```bash
+python studio/studio.py build rock                      # numbers, about 1 s
+python studio/studio.py shot rock desert --size 256     # one sheet in studio/.cache/shots/
 ```

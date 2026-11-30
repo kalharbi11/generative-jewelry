@@ -1,0 +1,214 @@
+name: Agent job
+
+# Optional async lane: the repo owner comments a slash command on an issue (/explore, /optimize,
+# /tech-review, /site-review, /concept-review, /ask); a short `claude -p` job runs on a GitHub-hosted
+# runner with the owner's Claude subscription token and replies on the issue. See docs/async-jobs.md.
+#
+# SECURITY: this repo is PUBLIC, so anyone can comment on an issue. The job-level `if` below
+# (author_association == 'OWNER') is the security boundary: for everyone else the job is skipped
+# before any step runs and before the secret is touched. Do not loosen it. Comment text and issue
+# title/body are untrusted input: they only ever reach scripts through `env:`, never through `${{ }}`
+# inside a `run:` block.
+# Pushes to main auto-deploy to the live server (deploy.yml), so this workflow only ever pushes
+# a branch agent/<issue>-<command> and opens a pull request.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: agent-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    if: >-
+      startsWith(github.event.comment.body, '/') &&
+      !github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: React to the comment
+        env:
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=eyes || true
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Parse the command
+        id: parse
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          mkdir -p agent-out
+          # agent-out/ is never committed
+          echo "agent-out/" >> .git/info/exclude
+          set +e
+          printf '%s' "$COMMENT_BODY" | python tools/agent_job.py parse > agent-out/job.json
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            gh issue comment "$ISSUE" --body-file agent-out/job.json
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "ok=true"
+            echo "command=$(jq -r .command agent-out/job.json)"
+            echo "model=$(jq -r .model agent-out/job.json)"
+            echo "budget=$(jq -r .budget_usd agent-out/job.json)"
+            echo "edits=$(jq -r .edits agent-out/job.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Python requirements
+        if: steps.parse.outputs.ok == 'true'
+        run: pip install -r requirements.txt
+
+      - uses: actions/setup-node@v4
+        if: steps.parse.outputs.ok == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: studio/package.json
+
+      - name: Studio dependencies
+        if: steps.parse.outputs.ok == 'true'
+        working-directory: studio
+        run: |
+          npm install --no-audit --no-fund
+          # shot.js does require('playwright'); install it here without touching package.json
+          npm install --no-save --no-audit --no-fund playwright
+
+      - uses: actions/cache@v4
+        if: steps.parse.outputs.ok == 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('studio/package.json') }}
+
+      - name: Playwright chromium
+        if: steps.parse.outputs.ok == 'true'
+        working-directory: studio
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Claude Code
+        if: steps.parse.outputs.ok == 'true'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s stable
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build the prompt
+        if: steps.parse.outputs.ok == 'true'
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python tools/agent_job.py prompt --job agent-out/job.json > agent-out/prompt.md
+
+      # The only step that sees the Claude token. The transcript is not printed (public logs).
+      # The turn cap is stated in the prompt; the hard caps are the dollar budget and the job timeout.
+      - name: Run claude
+        id: claude
+        if: steps.parse.outputs.ok == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          MODEL: ${{ steps.parse.outputs.model }}
+          BUDGET: ${{ steps.parse.outputs.budget }}
+          DISABLE_AUTOUPDATER: "1"
+          CLAUDE_CODE_AUTO_COMPACT_WINDOW: "200000"
+          CLAUDE_CODE_SUBAGENT_MODEL: haiku
+        run: |
+          set +e
+          claude -p "Do the task in the piped message." \
+            --model "$MODEL" --max-budget-usd "$BUDGET" \
+            --output-format json \
+            --permission-mode dontAsk \
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash,Agent,TodoWrite" \
+            --disallowedTools "WebFetch,WebSearch,Bash(git push *),Bash(gh *),Bash(curl *),Bash(wget *)" \
+            < agent-out/prompt.md > agent-out/result.json 2> agent-out/stderr.txt
+          rc=$?
+          echo "claude exit $rc"
+          exit "$rc"
+
+      - name: Usage line and reply fallback
+        id: usage
+        if: always() && steps.parse.outputs.ok == 'true'
+        env:
+          COMMAND: ${{ steps.parse.outputs.command }}
+          MODEL: ${{ steps.parse.outputs.model }}
+        run: |
+          python tools/agent_job.py usage --issue "$ISSUE" --command "$COMMAND" --model "$MODEL" \
+            --result agent-out/result.json | tee agent-out/usage.txt
+          if [ ! -s agent-out/reply.md ] && [ "${{ steps.claude.outcome }}" = "success" ]; then
+            jq -r '.result // empty' agent-out/result.json > agent-out/reply.md || true
+          fi
+
+      - uses: actions/upload-artifact@v4
+        id: artifact
+        if: always() && steps.parse.outputs.ok == 'true'
+        with:
+          name: agent-out-${{ github.event.issue.number }}-${{ github.run_id }}
+          path: |
+            agent-out/
+            !agent-out/stderr.txt
+          if-no-files-found: ignore
+
+      - name: Commit to a branch and open a pull request
+        id: pr
+        if: steps.claude.outcome == 'success' && steps.parse.outputs.edits == 'true'
+        env:
+          COMMAND: ${{ steps.parse.outputs.command }}
+        run: |
+          # Whatever the agent did, it may not change these.
+          git checkout -- .github tools setup.sh deploy 2>/dev/null || true
+          git clean -fdq -- .github tools setup.sh deploy
+          if [ -z "$(git status --porcelain)" ]; then echo "no changes"; exit 0; fi
+          branch="agent/${ISSUE}-${COMMAND}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add -A
+          git commit -q -m "agent: /${COMMAND} from issue #${ISSUE}"
+          git push --force origin "$branch"
+          url=$(gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+            --title "agent: /${COMMAND} (issue #${ISSUE})" \
+            --body "Created by the async agent job for #${ISSUE}. Run: ${RUN_URL}" 2>/dev/null \
+            || gh pr list --head "$branch" --json url -q '.[0].url')
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Post the reply
+        if: steps.claude.outcome == 'success' && steps.parse.outputs.ok == 'true'
+        env:
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          [ -s agent-out/reply.md ] || echo "(The job finished but wrote no reply.)" > agent-out/reply.md
+          {
+            cat agent-out/reply.md
+            printf '\n\n---\n'
+            printf 'Run: %s\n' "$RUN_URL"
+            [ -n "$ARTIFACT_URL" ] && printf 'Artifact (screenshots, files): %s\n' "$ARTIFACT_URL"
+            [ -n "$PR_URL" ] && printf 'Branch `%s`, pull request: %s\n' "$BRANCH" "$PR_URL"
+            printf 'Usage: %s\n' "$(cat agent-out/usage.txt 2>/dev/null)"
+          } > agent-out/comment.md
+          gh issue comment "$ISSUE" --body-file agent-out/comment.md
+
+      - name: Post a failure note
+        if: failure()
+        run: gh issue comment "$ISSUE" --body "The agent job failed. Run log: ${RUN_URL}"

@@ -12,3 +12,5 @@ Thumbs.db
 studio/.cache/
 studio/node_modules/
 studio/package-lock.json
+*.whl
+agent-out/
