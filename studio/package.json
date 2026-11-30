@@ -1,0 +1,6 @@
+{
+  "name": "ring-studio",
+  "private": true,
+  "description": "Headless screenshots of the ring viewer (see studio/README.md)",
+  "dependencies": { "three": "0.170.0" }
+}

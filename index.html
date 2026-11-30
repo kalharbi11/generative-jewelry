@@ -1176,6 +1176,10 @@ for (const a of document.querySelectorAll('.seeds a[data-design]')) {
   a.addEventListener('click', e => { e.preventDefault(); setDesign(a.dataset.design); });
 }
 
+// studio hook: lets studio/shot.js (headless screenshots) drive the camera. No effect for visitors.
+window.__viewer = { THREE, camera, controls, renderer, scene, geom,
+  state: () => ({ busy, dirty, info: lastInfo, design, ready: !!geom.boundingSphere && !!geom.getAttribute('position') }) };
+
 async function start() {
   const hd = /^#([a-z]+)\//.exec(location.hash);       // e.g. #desert/r=...
   if (hd && DESIGNS[hd[1]]) design = hd[1];

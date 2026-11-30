@@ -9,3 +9,6 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+studio/.cache/
+studio/node_modules/
+studio/package-lock.json
