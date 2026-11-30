@@ -10,6 +10,9 @@ is 3D printed, lost-wax cast in silver and finished by hand.
 The same repository also hosts **Rock Field**, a separate volumetric relief
 generator for CNC-cut foam panels (a class project), served under `/rockfield/`.
 
+To build a seed, compare it with a baseline and take screenshots, see
+[`studio/README.md`](studio/README.md).
+
 > **GitHub is the source of truth.** The live server copies this repository and
 > runs it. Nothing on any laptop is used. Settings that are secret or
 > machine-specific live only on the server and are listed in
@@ -70,26 +73,28 @@ generator for CNC-cut foam panels (a class project), served under `/rockfield/`.
 
 ## Repository map
 
-All files sit in the top folder. File names use **underscores**. A space in a
+Files that the live server starts by name (`server.py`, `design_worker.py`, `index.html`) stay in the top
+folder. Ring seeds live in `seeds/<name>/`, other apps in `projects/<name>/`. File names use **underscores**. A space in a
 name (`rock ring.py`) breaks imports. Some upload tools replace underscores
 with spaces, so check after uploading.
 
 | File | What it is | Runs on | Needs |
 |---|---|---|---|
 | `server.py` | The web server: page, `/params`, `/generate`, `/export`, STL lock, starts the helpers, proxies `/rockfield/` | PyPy (or any Python 3) | stdlib |
-| `rock_ring.py` | Design 01 **Rock**: engine + website layer (`map_controls`, `build_ring`). Also works as a Grasshopper (Rhino 8) Python component | in `server.py` | stdlib (Rhino modules only inside Grasshopper) |
-| `desert_ring.py` | Design 02 **Desert**: voxel engine (surface nets) + website layer | `design_worker.py` | numpy |
+| `seeds/rock/rock_ring.py` | Design 01 **Rock**: engine + website layer (`map_controls`, `build_ring`). Also works as a Grasshopper (Rhino 8) Python component | in `server.py` | stdlib (Rhino modules only inside Grasshopper) |
+| `seeds/desert/desert_ring.py` | Design 02 **Desert**: voxel engine (surface nets) + website layer | `design_worker.py` | numpy |
 | `design_worker.py` | Runs a numpy design for the PyPy server over stdin/stdout. Started automatically | python3 | numpy |
-| `cut_worker.py` | Subtracts Rock's chisel cuts as 3D booleans for the PyPy server. Started automatically | python3 (venv) | numpy, manifold3d |
+| `seeds/rock/cut_worker.py` | Subtracts Rock's chisel cuts as 3D booleans for the PyPy server. Started automatically | python3 (venv) | numpy, manifold3d |
 | `index.html` | The ring configurator page (seed tabs, five controls each, size, order) | browser | three.js 0.170.0 + Google Fonts from CDNs |
-| `rock_field.py` | **Rock Field** engine: volumetric erosion relief for a foam panel (inches). Also a Grasshopper component | `rockfield_server.py` | numpy (scipy optional) |
-| `cnc_relief.py` | Makes a Rock Field design machinable on a 3-axis router (height map, bit roll, STL/PNG/DXF) | python3 | numpy |
-| `rockfield_server.py` | Rock Field web server (port 8010), started by `server.py` | python3 | numpy |
-| `rockfield.html` | Rock Field page (all `rock_field.PARAMS` as sliders) | browser | three.js 0.170.0 |
+| `projects/rock_field/rock_field.py` | **Rock Field** engine: volumetric erosion relief for a foam panel (inches). Also a Grasshopper component | `projects/rock_field/rockfield_server.py` | numpy (scipy optional) |
+| `projects/rock_field/cnc_relief.py` | Makes a Rock Field design machinable on a 3-axis router (height map, bit roll, STL/PNG/DXF) | python3 | numpy |
+| `projects/rock_field/rockfield_server.py` | Rock Field web server (port 8010), started by `server.py` | python3 | numpy |
+| `projects/rock_field/rockfield.html` | Rock Field page (all `rock_field.PARAMS` as sliders) | browser | three.js 0.170.0 |
 | `setup.sh` | One-time (re-runnable) server setup: swap, user, PyPy, numpy, secrets file, services, tunnel, firewall, helper commands, deploy-on-push key | Ubuntu as root | apt, internet |
 | `server_audit.sh` | Read-only check of a running server: drift from GitHub, services, keys present (no secret values printed) | Ubuntu as root | — |
-| `bench.py` | Speed test for `rock_ring.py` | any Python | — |
+| `bench.py` | Speed test for `seeds/rock/rock_ring.py` | any Python | — |
 | `requirements.txt` | Python packages (numpy, manifold3d). On the server `setup.sh` installs it into `/opt/ring-venv` | — | — |
+| `studio/` | Local build, compare and screenshot tool for seeds. See `studio/README.md` | python3 + node | numpy, manifold3d |
 | `archive/` | old versions of engines kept for reference (e.g. `rock_ring_v1.2_2026-10-28.py`). Not imported by anything | — | — |
 | `ring.env.example` | Template of `/etc/ring.env` (the real one holds the secret key and is never committed) | — | — |
 | `.github/workflows/deploy.yml` | GitHub Action: on every push to `main` it logs in to the server and runs `ring-update`. See [Deploying changes](#deploying-changes) | GitHub | repo secrets `VPS_SSH_KEY`, `VPS_HOST` |
@@ -104,7 +109,7 @@ only push calmer or bolder from there, inside ranges that stay castable. Each
 control has its own **seed** (an integer, default 0); *regenerate* sends
 `seed + 1` and re-rolls only that control's layer, so everything else stays.
 
-### 01 Rock (`rock_ring.py`, `website_ring 1.5`)
+### 01 Rock (`rock_ring.py`, `website_ring 1.6`)
 
 A band shaped like a river stone: an organic, rocky mass with chisel cuts and
 chipped facets, heavy on top and calm underneath.
@@ -207,7 +212,7 @@ python server.py                    # or: pypy server.py (faster Rock)
 * Running `server.py` with PyPy: Desert and Rock Field use `python3` from your
   PATH (override with `DESIGN_PYTHON=/path/to/python`); that Python needs numpy.
 * Each engine also runs alone, e.g.
-  `python desert_ring.py form=60 erosion=80 --stl out.stl`.
+  `python seeds/desert/desert_ring.py form=60 erosion=80 --stl out.stl`.
 
 ## Production server
 
@@ -330,7 +335,9 @@ server (the old key is removed, so the Action cannot install the new one itself)
 
 ## Adding a new design
 
-A design is a Python module with the same interface as `rock_ring.py`:
+A design (a **seed**) is a Python module in its own folder, `seeds/<name>/<name>_ring.py`, with the
+same interface as `rock_ring.py`. `server.py` and `design_worker.py` add every `seeds/*/` folder
+to `sys.path`, so a new folder needs no path edit:
 
 ```text
 VERSION, CONTROLS (5 names), SEEDS (5 names), RING_SIZE (dict)
@@ -343,7 +350,7 @@ stl_bytes(out) -> bytes        # needed for non-grid meshes
 
 Then:
 1. `server.py`: add it to `DESIGN_ORDER` / `DESIGN_LABEL`, and import it like
-   `desert_ring` (numpy designs: same `try: import … except: WorkerDesign(…)`
+   `desert_ring` (module name = file name, no path) (numpy designs: same `try: import … except: WorkerDesign(…)`
    pattern, plus a `QUALITY` entry).
 2. `index.html`: add a tab in `<nav class="seeds">`, an entry in `DESIGNS`
    (number, name, intro text) and in `META` (labels, end words, readouts that
@@ -376,4 +383,4 @@ Then:
 | three.js | 0.170.0 (jsDelivr CDN, pinned in both HTML files) |
 | Fonts | Inter 300/400/500, IBM Plex Mono 300/400/500 (Google Fonts) |
 | cloudflared | latest release at setup time |
-| Engines | `website_ring 1.5`, `desert_ring 0.1`, `rock_field 0.4`, `cnc_relief 0.3` |
+| Engines | `website_ring 1.6`, `desert_ring 0.1`, `rock_field 0.4`, `cnc_relief 0.3` |

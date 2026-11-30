@@ -21,6 +21,9 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import glob  # noqa: E402
+for _d in sorted(glob.glob(os.path.join(HERE, "seeds", "*", ""))):   # every seed folder is importable
+    sys.path.insert(0, _d)
 
 PIPE_OUT = sys.stdout.buffer
 sys.stdout = sys.stderr              # stray prints from the ring script go to the log
