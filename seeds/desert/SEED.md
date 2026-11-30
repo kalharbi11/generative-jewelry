@@ -2,15 +2,16 @@
 
 Wind and heat. Dunes on a heavy top, a molten folded skin, caves and honeycomb worn into the top,
 and a lace of strands dissolving the underside. The bore stays an exact cylinder.
+What each control looks like, with the commands to see it: `LOOK.md`.
 
 ## Controls (0-100, 50 = studio look; each has a seed `<name>_seed`, 0-99999)
 | control | physical effect |
 |---|---|
-| form | master: dune height 0.35 to 1.5 mm, top width, how far relief reaches down the sides; scales the others |
+| form | master: dune amplitude 0.9 to 2.8 mm (`dune_amp`; the site readout shows 0.65 of it), top width 5.6 to 8.4, wall top 2.5 to 3.7, how far relief reaches down the sides; scales melt warp and cave size |
 | ridge | soft rolling dunes to knife crests: ridge mix 0.1 to 0.8, valley power, octaves 3 to 5 |
-| melt | crisp to molten: domain warp 0.3 to 1.9, softening 0.06 to 0.30 mm |
-| erosion | solid to caves (0 to 0.55) plus nested honeycomb cups |
-| lace | plain thin shank to strands and see-through gaps on the lower sides and bottom |
+| melt | crisp to molten: domain warp (0.3 to 1.9) x form intensity, softening 0.08 to 0.40 mm |
+| erosion | solid to caves (`cav_amt` 0 to 0.9) plus honeycomb cups (`hc_amt` 0 to 0.95, depth 0.55 to 1.05) |
+| lace | plain thin shank to strands and see-through gaps on the lower sides and bottom; strands add metal (`lace_thick` 0 to 0.55 mm), so weight rises with lace |
 
 ## Engine
 A 3D density field `rho` (metal where rho > 0) on a cylindrical grid: around the ring (theta, periodic),

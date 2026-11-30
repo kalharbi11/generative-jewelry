@@ -2,6 +2,7 @@
 
 A river stone, worked by hand. Heavy rocky top, quiet underside, exact smooth bore.
 Chisel facets and chipped shards sit on a slim wandering band. 50 on every control is the studio look.
+What each control looks like, with the commands to see it: `LOOK.md`.
 
 ## Controls (0-100, 50 = studio look; each has a seed `<name>_seed`, 0-99999)
 | control | physical effect |
@@ -9,7 +10,7 @@ Chisel facets and chipped shards sit on a slim wandering band. 50 on every contr
 | form | how rocky: lump and strand amplitude (`form_intensity` 0.65 to 1.35). Eases about 15% when flow and mass are both high |
 | cuts | number of chisel cuts (5 to 20) and how far neighbours merge into fins |
 | flow | how the band wanders and leans: sway 0.15 to 0.9 mm, roll 4 to 14 deg, edge wobble |
-| mass | 0-50 slimmer to heavier top (wall 2.9 to 3.7 mm, width 4.2 to 5.2). 50-100 the top squares off (`top_square` 0 to 1, full at 70) |
+| mass | UI x 0.6 = engine mass (`MASS_UI_TO_ENGINE`). UI 0-83: heavier top (wall 2.9 to 3.7 mm, width 4.2 to 5.2; at 50 about 60% of the way). UI 83-100: the top squares off (`top_square` 0 to 1) |
 | shards | chipped facets: depth 0.15 to 0.6 mm, coverage, smaller and crisper cells |
 
 form_seed and mass_seed combine into one lump seed. Each other seed re-rolls only its layer.
