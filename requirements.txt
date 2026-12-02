@@ -2,14 +2,12 @@
 #
 # rock_ring.py and server.py need nothing beyond the standard library
 # (on the server they run on PyPy 3.12, installed by setup.sh).
-# desert_ring.py, design_worker.py, rock_field.py, cnc_relief.py and
-# rockfield_server.py need numpy. On the Ubuntu server it comes from apt
-# (python3-numpy, installed by setup.sh); on your own computer:
+# desert_ring.py, design_worker.py and cut_worker.py need numpy. On the Ubuntu
+# server it comes from apt (python3-numpy, installed by setup.sh); on your own
+# computer:
 #     pip install -r requirements.txt
 # setup.sh installs this file into /opt/ring-venv on every run.
 numpy>=2.0
 # mesh booleans / repair (on the server: installed into /opt/ring-venv by setup.sh;
 # usable by the numpy designs, not by rock_ring.py on PyPy)
 manifold3d
-# optional: rock_field.py uses scipy.ndimage when present (faster), not required
-# scipy>=1.11

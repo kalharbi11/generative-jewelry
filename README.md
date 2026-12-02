@@ -7,8 +7,9 @@ parameters, re-rolls variations, picks a size, and orders. The exact settings
 studio regenerates the same geometry at production resolution as an STL, which
 is 3D printed, lost-wax cast in silver and finished by hand.
 
-The same repository also hosts **Rock Field**, a separate volumetric relief
-generator for CNC-cut foam panels (a class project), served under `/rockfield/`.
+Rock Field, a separate volumetric relief generator, now lives in its own
+repository (https://github.com/kalharbi11/twinmotion-montage). This site only
+passes `/rockfield/...` through to it (see [Rock Field proxy](#rock-field-proxy) below).
 
 > **GitHub is the source of truth.** The live server copies this repository and
 > runs it. Nothing on any laptop is used. Settings that are secret or
@@ -28,13 +29,14 @@ generator for CNC-cut foam panels (a class project), served under `/rockfield/`.
 5. [HTTP API](#http-api)
 6. [Run it on your own computer](#run-it-on-your-own-computer)
 7. [Production server](#production-server)
-8. [What lives outside the repository](#what-lives-outside-the-repository)
-9. [Deploying changes](#deploying-changes)
-10. [Rebuild the server from scratch](#rebuild-the-server-from-scratch)
-11. [Operations and troubleshooting](#operations-and-troubleshooting)
-12. [Adding a new design](#adding-a-new-design)
-13. [Open items and placeholders](#open-items-and-placeholders)
-14. [Versions](#versions)
+8. [Rock Field proxy](#rock-field-proxy)
+9. [What lives outside the repository](#what-lives-outside-the-repository)
+10. [Deploying changes](#deploying-changes)
+11. [Rebuild the server from scratch](#rebuild-the-server-from-scratch)
+12. [Operations and troubleshooting](#operations-and-troubleshooting)
+13. [Adding a new design](#adding-a-new-design)
+14. [Open items and placeholders](#open-items-and-placeholders)
+15. [Versions](#versions)
 
 ---
 
@@ -53,16 +55,16 @@ generator for CNC-cut foam panels (a class project), served under `/rockfield/`.
  │   ├─ rock_ring.py       runs inside the server (pure Python, fast) │
  │   ├─ desert_ring.py     runs in a helper: design_worker.py         │
  │   │                     on system python3 + numpy                  │
- │   └─ /rockfield/...  →  rockfield_server.py on python3 + numpy,    │
- │                         127.0.0.1:8010 (rock_field.py, cnc_relief) │
+ │   └─ /rockfield/...  →  proxied to a separate service,             │
+ │                         127.0.0.1:8020 (FIELD_UPSTREAM)            │
  └───────────────────────────────────────────────────────────────────┘
 ```
 
 * **Why PyPy plus python3?** `rock_ring.py` is pure Python and runs about 3–5×
-  faster on PyPy (about 0.2–0.4 s per slider move). `desert_ring.py` and the rock
-  field need **numpy**, which PyPy 3.12 does not have, so they run in separate
-  processes on the system `python3`. `server.py` starts and restarts those
-  helpers by itself.
+  faster on PyPy (about 0.2–0.4 s per slider move). `desert_ring.py` needs
+  **numpy**, which PyPy 3.12 does not have, so it runs in a separate process on
+  the system `python3`. `server.py` starts and restarts that helper by itself.
+  Rock Field is not started here (see [Rock Field proxy](#rock-field-proxy)).
 * **One request at a time.** Builds are serialized by a lock; while one visitor's
   ring is solving, the next waits. The page only sends the newest settings.
 * **The geometry travels, not pictures.** The server sends the mesh; the
@@ -82,10 +84,6 @@ with spaces, so check after uploading.
 | `design_worker.py` | Runs a numpy design for the PyPy server over stdin/stdout. Started automatically | python3 | numpy |
 | `cut_worker.py` | Subtracts Rock's chisel cuts as 3D booleans for the PyPy server. Started automatically | python3 (venv) | numpy, manifold3d |
 | `index.html` | The ring configurator page (seed tabs, five controls each, size, order) | browser | three.js 0.170.0 + Google Fonts from CDNs |
-| `rock_field.py` | **Rock Field** engine: volumetric erosion relief for a foam panel (inches). Also a Grasshopper component | `rockfield_server.py` | numpy (scipy optional) |
-| `cnc_relief.py` | Makes a Rock Field design machinable on a 3-axis router (height map, bit roll, STL/PNG/DXF) | python3 | numpy |
-| `rockfield_server.py` | Rock Field web server (port 8010), started by `server.py` | python3 | numpy |
-| `rockfield.html` | Rock Field page (all `rock_field.PARAMS` as sliders) | browser | three.js 0.170.0 |
 | `setup.sh` | One-time (re-runnable) server setup: swap, user, PyPy, numpy, secrets file, services, tunnel, firewall, helper commands, deploy-on-push key | Ubuntu as root | apt, internet |
 | `server_audit.sh` | Read-only check of a running server: drift from GitHub, services, keys present (no secret values printed) | Ubuntu as root | — |
 | `bench.py` | Speed test for `rock_ring.py` | any Python | — |
@@ -155,17 +153,6 @@ US 3–16 in quarter steps; inner diameter = `11.63 + 0.8128 × size` mm. Walls 
 widths follow 60 % of the diameter change; features follow it fully; the
 castability floors never shrink.
 
-### Rock Field (`rock_field.py` + `cnc_relief.py`, `rock_field 0.4`)
-
-A volumetric erosion relief for a foam panel (units: **inches**). Parameter
-groups: STOCK, TERRAIN, MACRO, BOTTOM, ZONES, STRATA, FLUTES, CAVES, HONEYCOMB,
-MELT, OUTPUT (all listed in `rock_field.PARAMS`, shown as sliders by
-`rockfield.html`). `cnc_relief.py` turns a design into what a ball-nose or flat
-bit can actually cut (removes undercuts, fills pits narrower than the bit,
-optional holder and ridge limits) and writes STL, 16-bit PNG height map,
-leftover map, report and outline DXF/SVG. On the server the voxel count is
-capped (`FIELD_MAX_VOXELS` 1.5 M live, `FIELD_MAX_EXPORT_VOXELS` 4 M export).
-
 ## The web page
 
 `index.html` is one self-contained file (no build step). Key parts of its script:
@@ -192,20 +179,21 @@ capped (`FIELD_MAX_VOXELS` 1.5 M live, `FIELD_MAX_EXPORT_VOXELS` 4 M export).
 | `POST /generate` | `{"client": "...", "design": "rock", "params": {"form": 50, "cuts_seed": 2, "ring_size": 8.5}}` | binary mesh + header `X-Info` (url-encoded JSON: weight, min wall, band width, timings). Rock = grid layout, Desert = indexed (`int32 -2, nv, nq`, then vertices and quads). `204` = a newer request from the same browser replaced this one |
 | `POST /export` | same body; header `X-Export-Key` | binary STL (mm); a copy plus its info JSON is saved in `exports/`. `403` without the right key when `EXPORT_KEY` is set |
 | `GET /health` | | `ok` |
-| `/rockfield/...` | | passed through to `rockfield_server.py` (`/`, `/params`, `/progress`, `/generate`, `/export`; export also needs the key) |
+| `/rockfield/...` | | proxied to the separate Rock Field service at `FIELD_UPSTREAM` (see [Rock Field proxy](#rock-field-proxy)) |
 
 ## Run it on your own computer
 
 ```bash
-pip install -r requirements.txt     # numpy, only for Desert and Rock Field
+pip install -r requirements.txt     # numpy, only for Desert
 python server.py                    # or: pypy server.py (faster Rock)
-# open http://localhost:8000      and http://localhost:8010 for Rock Field alone
+# open http://localhost:8000
 ```
 
 * With no `EXPORT_KEY` set, STL export is open (fine locally): open
   `http://localhost:8000/?studio` to see the button.
-* Running `server.py` with PyPy: Desert and Rock Field use `python3` from your
-  PATH (override with `DESIGN_PYTHON=/path/to/python`); that Python needs numpy.
+* Running `server.py` with PyPy: Desert uses `python3` from your PATH (override
+  with `DESIGN_PYTHON=/path/to/python`); that Python needs numpy.
+* `/rockfield/` only works if a Rock Field service is running at `FIELD_UPSTREAM`.
 * Each engine also runs alone, e.g.
   `python desert_ring.py form=60 erosion=80 --stl out.stl`.
 
@@ -223,6 +211,18 @@ Memory: the PyPy server uses about 350–650 MB, the Desert helper about 170 MB,
 a Desert export about 840 MB briefly; a 2 GB swap file absorbs the peaks. If
 exports become regular, resize to the 2 GB plan (no setup changes needed).
 
+## Rock Field proxy
+
+Rock Field is not part of this server any more. `server.py` neither starts nor
+contains it; it only forwards `/rockfield/*` to `FIELD_UPSTREAM` (default
+`http://127.0.0.1:8020`). That separate service runs from `/opt/rockfield` as
+the systemd unit `rockfield`, deployed from
+[kalharbi11/twinmotion-montage](https://github.com/kalharbi11/twinmotion-montage).
+
+* If the upstream is down, visitors get a `503` on `/rockfield/`.
+* `FIELD=0` in `/etc/ring.env` turns the `/rockfield/` route off.
+* `sh /opt/ring/server_audit.sh` checks the upstream `/health`.
+
 ## What lives outside the repository
 
 Everything below is **created by `setup.sh`** unless marked *manual*. Nothing
@@ -232,8 +232,8 @@ current state (prints no secret values).
 | Path on the server | Contains | Created by | Secret? |
 |---|---|---|---|
 | `/opt/ring/` | git clone of this repo (the running code) | *manual* `git clone` | no |
-| `/opt/ring/exports/` | every STL exported + its settings JSON (`exports/rockfield/` for Rock Field). **The only copies.** | the server | no, but valuable |
-| `/etc/ring.env` | `EXPORT_KEY` (studio key), `PORT`, `DESIGN_PYTHON` (set by `setup.sh` to the venv); optional `FIELD`, `FIELD_PORT`, `FIELD_MAX_VOXELS`, `FIELD_MAX_EXPORT_VOXELS`, `DESIGN_PYTHON`, `HOST`. Template: `ring.env.example` | `setup.sh` (random key) | **yes** |
+| `/opt/ring/exports/` | every STL exported + its settings JSON. **The only copies.** | the server | no, but valuable |
+| `/etc/ring.env` | `EXPORT_KEY` (studio key), `PORT`, `DESIGN_PYTHON` (set by `setup.sh` to the venv); optional `FIELD`, `FIELD_UPSTREAM`, `DESIGN_PYTHON`, `HOST`. Template: `ring.env.example` | `setup.sh` (random key) | **yes** |
 | `/root/.ssh/ring_deploy` (+ `.pub`) | read-only **deploy key**; its `.pub` is registered in GitHub → repo Settings → Deploy keys | *manual*, see rebuild step 3 | **yes** (private key) |
 | `/root/.ssh/known_hosts` | GitHub's host key | *manual* (`ssh-keyscan`) | no |
 | `/root/.ssh/authorized_keys` | keys allowed to log in. Includes the GitHub Action's key (`deploy/github_action.pub`) restricted to `command="/usr/local/bin/ring-update"` | `setup.sh` (Action key) / Vultr | no (public keys) |
@@ -376,4 +376,4 @@ Then:
 | three.js | 0.170.0 (jsDelivr CDN, pinned in both HTML files) |
 | Fonts | Inter 300/400/500, IBM Plex Mono 300/400/500 (Google Fonts) |
 | cloudflared | latest release at setup time |
-| Engines | `website_ring 1.5`, `desert_ring 0.1`, `rock_field 0.4`, `cnc_relief 0.3` |
+| Engines | `website_ring 1.5`, `desert_ring 0.1` |

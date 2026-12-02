@@ -39,15 +39,14 @@ Endpoints
   POST /export     same body -> binary STL (mm) at production quality (0.12 mm).
                    A copy plus its info JSON is saved in the exports folder.
 
-Rock field (a separate app: rock_field.py, cnc_relief.py, rockfield_server.py,
-rockfield.html, all in this folder): server.py starts rockfield_server.py
-on regular Python (python3 with numpy, like the
-Desert helper) on 127.0.0.1:8010 and passes everything under /rockfield/
-through to it, so it shares this site's address:
+Rock Field is a separate project (github.com/kalharbi11/twinmotion-montage) and a
+separate service ("rockfield" on 127.0.0.1:8020). This server does not run or
+contain it: it only passes everything under /rockfield/ through to it, so both
+share this site's single public address:
     https://<site>/rockfield/              the rock field page
     https://<site>/rockfield/?studio=<key> same, with STL export
-It restarts by itself if it stops. FIELD_PORT changes its port; FIELD=0 turns
-it off.
+FIELD_UPSTREAM (default http://127.0.0.1:8020) changes where it listens;
+FIELD=0 turns the route off. If the service is down visitors get a 503.
 """
 
 import array
@@ -280,51 +279,26 @@ COUNTER = [0]
 
 
 class FieldApp(object):
-    """rockfield_server.py in its own process (regular Python + numpy).
-    The ring site passes /rockfield/... through to it (see Handler.field_proxy)."""
+    """Pass-through to the separate Rock Field service (not part of this repo).
+    The ring site forwards /rockfield/... to it (see Handler.field_proxy)."""
 
     PREFIX = "/rockfield"
 
-    def __init__(self, python, port):
-        self.python, self.port = python, port
-        self.script = os.path.join(HERE, "rockfield_server.py")
-        self.proc = None
-        self.lock = threading.Lock()
+    def __init__(self, upstream):
+        u = urllib.parse.urlparse(upstream)
+        self.host, self.port = u.hostname or "127.0.0.1", u.port or 8020
         self.error = ""
 
-    def start(self):
-        """start (or restart) the helper if it is not running"""
-        with self.lock:
-            if self.proc is not None and self.proc.poll() is None:
-                return
-            if not os.path.exists(self.script):
-                self.error = "rockfield_server.py not found"
-                return
-            env = dict(os.environ, PORT=str(self.port), HOST="127.0.0.1",
-                       EXPORT_LOCKED="1" if EXPORT_KEY else "0",
-                       EXPORT_DIR=os.path.join(EXPORT_DIR, "rockfield"))
-            env.pop("EXPORT_KEY", None)          # the helper never needs the key itself
-            try:
-                self.proc = subprocess.Popen([self.python, "-u", self.script],
-                                             cwd=os.path.dirname(self.script), env=env)
-                self.error = ""
-            except OSError as e:
-                self.proc = None
-                self.error = "could not start %s: %s" % (self.python, e)
-
-    def running(self):
-        return self.proc is not None and self.proc.poll() is None
-
     def request(self, method, path, body, headers):
-        """one request to the helper -> open HTTPResponse (caller reads it)"""
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=900)
+        """one request to the service -> open HTTPResponse (caller reads it)"""
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=900)
         conn.request(method, path, body=body, headers=headers)
         return conn, conn.getresponse()
 
 
 FIELD = None
 if os.environ.get("FIELD", "1") != "0":
-    FIELD = FieldApp(DESIGN_PYTHON, int(os.environ.get("FIELD_PORT", "8010")))
+    FIELD = FieldApp(os.environ.get("FIELD_UPSTREAM", "http://127.0.0.1:8020"))
 
 
 EXPORT_QUALITY = 2        # production resolution (rock 0.12 mm, desert 0.08 mm voxels)
@@ -473,19 +447,14 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(n)
         headers = {"Content-Type": self.headers.get("Content-Type") or "application/json"}
         resp = None
-        for attempt in range(25):              # helper starting up: wait up to ~12 s
+        for attempt in range(4):               # service restarting: wait up to ~1.5 s
             try:
                 conn, resp = FIELD.request(method, sub + ("?" + query if query else ""), body, headers)
                 break
             except (ConnectionError, OSError):
-                FIELD.start()
-                if not FIELD.running() and FIELD.error:
-                    break
                 time.sleep(0.5)
         if resp is None:
-            msg = "The rock field app is not running%s. Try again in a few seconds." % (
-                ": " + FIELD.error if FIELD.error else "")
-            return self._send(503, msg.encode("utf-8"))
+            return self._send(503, b"The rock field app is not running. Try again in a few seconds.")
         try:
             self.send_response(resp.status)
             self.send_header("Access-Control-Expose-Headers", "X-Info, Content-Disposition")
@@ -657,8 +626,6 @@ def warm_up():
 
 
 if __name__ == "__main__":
-    if FIELD is not None:
-        FIELD.start()      # starts now, warms up while the ring designs do
     warm_up()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     impl = sys.implementation.name
@@ -671,12 +638,8 @@ if __name__ == "__main__":
     for n_, e_ in DESIGN_ERR.items():
         print("  design '%s' is off: %s" % (n_, e_))
     if FIELD is not None:
-        print("  rock field: /rockfield/ -> %s on port %d%s" % (
-            FIELD.python, FIELD.port, "" if FIELD.running() else "  (NOT running: %s)" % FIELD.error))
+        print("  rock field: /rockfield/ -> http://%s:%d (separate service)" % (FIELD.host, FIELD.port))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
-    finally:
-        if FIELD is not None and FIELD.running():
-            FIELD.proc.terminate()     # don't leave the helper holding its port

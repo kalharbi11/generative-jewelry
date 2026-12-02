@@ -22,6 +22,8 @@ Read [`README.md`](README.md) (technical) and [`CONCEPT.md`](CONCEPT.md)
   shadows or accent colours, Inter + IBM Plex Mono, the ring is the hero.
 * **Do not** pip-install numpy into PyPy or repoint `/usr/local/bin/ring-python`.
   Rock runs on PyPy; numpy designs run on the system `python3` via helpers.
+* Rock Field lives in `kalharbi11/twinmotion-montage`; do not re-add its files
+  here. This repo only proxies `/rockfield/`.
 * Before deploy or server work, run `sh /opt/ring/server_audit.sh` and read its
   output. It prints no secret values.
 

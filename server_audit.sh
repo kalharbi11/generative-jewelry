@@ -32,7 +32,7 @@ ls -l /usr/local/bin/ring-python 2>&1
 python3 -c 'import sys, numpy; print("python3:", sys.version.split()[0], "numpy", numpy.__version__)' 2>&1
 
 hr "services and timer"
-for u in ring ring-tunnel; do printf '%-22s %s / %s\n' "$u" "$(systemctl is-active $u 2>&1)" "$(systemctl is-enabled $u 2>&1)"; done
+for u in ring ring-tunnel rockfield; do printf '%-22s %s / %s\n' "$u" "$(systemctl is-active $u 2>&1)" "$(systemctl is-enabled $u 2>&1)"; done
 if grep -q 'command="/usr/local/bin/ring-update".*ring-github-action$' /root/.ssh/authorized_keys 2>/dev/null; then
   echo "deploy on push        : GitHub Action key installed (runs ring-update only)"
 else
@@ -42,6 +42,8 @@ fi
 echo "-- unit files:"; ls -1 /etc/systemd/system | grep -iE 'ring|cloudflared' || echo "   none"
 echo "-- other cloudflared config:"; ls /etc/cloudflared 2>/dev/null || echo "   none (quick tunnel only)"
 echo "-- helper commands:"; ls -1 /usr/local/bin | grep '^ring-' || echo "   none"
+
+echo "rockfield proxy upstream: $(curl -fs -m 2 http://127.0.0.1:8020/health || echo unreachable)"
 
 hr "public address"
 command -v ring-url >/dev/null && ring-url || echo "ring-url missing"

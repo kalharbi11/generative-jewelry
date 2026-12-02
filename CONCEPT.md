@@ -48,7 +48,6 @@ and expresses it as a set of forces the customer can turn up or down.
 |---|---|---|
 | **01 Rock** | a river stone, worked by hand | *form* how rocky, *cuts* chisel facets, *flow* how it wanders and leans on the finger, *mass* weight of the top, *shards* chipped facets |
 | **02 Desert** | wind and heat | *form* dune height and spread, *ridge* soft dunes → knife crests, *melt* a molten, folded skin, *erosion* caves and honeycomb worn into the top, *lace* the underside dissolving into strands |
-| **Rock Field** (class project) | geological weathering of a panel | terrain, strata (hard and soft bands), flutes (runnels), caves (Remarkable Rocks), honeycomb (tafoni), melt and drips. A study of the same vocabulary at architectural scale, for CNC-cut foam |
 
 Shared formal language across the seeds:
 
