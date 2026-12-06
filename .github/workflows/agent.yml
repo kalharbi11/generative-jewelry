@@ -41,7 +41,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agent-${{ github.event.issue.number || github.run_id }}
+  group: agent-${{ github.event.issue.number || github.run_id }}-${{ github.event.comment.author_association == 'OWNER' && 'owner' || 'other' }}
   cancel-in-progress: false
 
 jobs:
@@ -218,7 +218,7 @@ jobs:
           # protected paths dropped again); nothing is committed or pushed from this job
           if [ "$EDITS" = "true" ] && [ "$CLAUDE_OUTCOME" = "success" ]; then
             git add -A -- . ':!agent-out'
-            git diff --cached --binary -- . ':!.github' ':!tools' ':!setup.sh' ':!deploy' > agent-out/changes.patch || true
+            git diff --cached --binary --no-renames -- . ':!.github' ':!.claude' ':!tools' ':!studio' ':!deploy' ':!setup.sh' ':!CLAUDE.md' ':!AGENTS.md' ':!.gitattributes' ':!.gitmodules' > agent-out/changes.patch || true
           fi
           # the large export STLs stay out of the artifact; the report, sheets and log go in
           find agent-out -name '*.stl' -delete
@@ -274,8 +274,10 @@ jobs:
           if git apply --numstat "$p" | cut -f3 | grep -E '(^|/)\.git(/|$)'; then
             echo "patch touches .git: refused"; exit 1
           fi
-          git apply --index --exclude='.github/*' --exclude='tools/*' --exclude=setup.sh --exclude='deploy/*' "$p"
-          if git diff --cached --name-only | grep -E '^(\.github|tools|deploy)/|^setup\.sh$'; then
+          git apply --index --exclude='.github/*' --exclude='.claude/*' --exclude='tools/*' --exclude='studio/*' --exclude='deploy/*' \
+            --exclude=setup.sh --exclude=CLAUDE.md --exclude=AGENTS.md --exclude=.gitattributes --exclude=.gitmodules "$p"
+          # --no-renames: a rename out of a protected path lists the old path too
+          if git diff --cached --name-only --no-renames | grep -E '^(\.github|\.claude|tools|studio|deploy)/|^(setup\.sh|CLAUDE\.md|AGENTS\.md|\.gitattributes|\.gitmodules)$'; then
             echo "patch touches a protected path: refused"; exit 1
           fi
           if git diff --cached --quiet; then echo "no changes left"; exit 0; fi
