@@ -12,7 +12,11 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import glob  # noqa: E402
+for _d in sorted(glob.glob(os.path.join(HERE, "seeds", "*", ""))):   # every seed folder is importable
+    sys.path.insert(0, _d)
 import rock_ring  # noqa: E402
 
 cache = {}

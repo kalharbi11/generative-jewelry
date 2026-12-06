@@ -2,8 +2,8 @@
 """
 Ring server: runs rock_ring.build_ring() and sends the mesh to the web page.
 
-Folder:   rock_ring.py    (design "rock", unchanged)
-          desert_ring.py  (design "desert", needs numpy)
+Folder:   seeds/rock/rock_ring.py      (design "rock", unchanged)
+          seeds/desert/desert_ring.py  (design "desert", needs numpy)
           server.py       (this file)
           index.html
 Run:      python server.py      (or:  pypy server.py  - same file, faster)
@@ -39,8 +39,8 @@ Endpoints
   POST /export     same body -> binary STL (mm) at production quality (0.12 mm).
                    A copy plus its info JSON is saved in the exports folder.
 
-Rock field (a separate app: rock_field.py, cnc_relief.py, rockfield_server.py,
-rockfield.html, all in this folder): server.py starts rockfield_server.py
+Rock field (a separate app in projects/rock_field/: rock_field.py, cnc_relief.py,
+rockfield_server.py, rockfield.html): server.py starts rockfield_server.py
 on regular Python (python3 with numpy, like the
 Desert helper) on 127.0.0.1:8010 and passes everything under /rockfield/
 through to it, so it shares this site's address:
@@ -66,6 +66,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import glob  # noqa: E402
+for _d in sorted(glob.glob(os.path.join(HERE, "seeds", "*", ""))):   # every seed folder is importable
+    sys.path.insert(0, _d)
 import rock_ring  # noqa: E402
 
 class WorkerDesign(object):
@@ -177,7 +180,7 @@ class CutHelper(object):
         self._spawn()
 
     def _spawn(self):
-        p = subprocess.Popen([self.python, "-u", os.path.join(HERE, "cut_worker.py")],
+        p = subprocess.Popen([self.python, "-u", os.path.join(HERE, "seeds", "rock", "cut_worker.py")],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=HERE)
         head, _ = WorkerDesign._read(p)
         if not head.get("ok"):
@@ -287,7 +290,7 @@ class FieldApp(object):
 
     def __init__(self, python, port):
         self.python, self.port = python, port
-        self.script = os.path.join(HERE, "rockfield_server.py")
+        self.script = os.path.join(HERE, "projects", "rock_field", "rockfield_server.py")
         self.proc = None
         self.lock = threading.Lock()
         self.error = ""
