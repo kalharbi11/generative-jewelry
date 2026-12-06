@@ -26,6 +26,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: No spaces in file names
+        run: |
+          if git ls-files | grep ' '; then
+            echo "::error::File names must use underscores (upload tools turn them into spaces and that breaks the server)"
+            exit 1
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

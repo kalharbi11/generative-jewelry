@@ -19,6 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: No spaces in file names
+        run: |
+          if git ls-files | grep ' '; then
+            echo "::error::File names must use underscores (upload tools turn them into spaces and that breaks the server)"
+            exit 1
+          fi
+
       - name: Pull and restart on the server
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
