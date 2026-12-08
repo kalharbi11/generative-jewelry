@@ -14,3 +14,6 @@ studio/node_modules/
 studio/package-lock.json
 *.whl
 agent-out/
+
+# slides: private sources (business plan) stay out of the public repo
+slides/source/

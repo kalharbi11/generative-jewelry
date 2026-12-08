@@ -532,6 +532,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, b"ok")
         elif path == "/present" or path.startswith("/present/"):
             self.present(path)
+        elif path == "/slides" or path.startswith("/slides/"):
+            self.slides(path)
         else:
             self._send(404, b"not found")
 
@@ -549,6 +551,21 @@ class Handler(BaseHTTPRequestHandler):
         f = os.path.join(HERE, "present", name)
         if (not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or ext not in self.PRESENT_TYPES
                 or not os.path.isfile(f)):
+            return self._send(404, b"not found")
+        with open(f, "rb") as fh:
+            self._send(200, fh.read(), self.PRESENT_TYPES[ext])
+
+    # /slides/ : the presentation deck (slides/deck.html) and its files, subfolders allowed.
+    # slides/source/ is private (business plan) and never served.
+    def slides(self, path):
+        if path in ("/slides", "/slides/"):
+            return self._send(302, b"", extra={"Location": "/slides/deck.html"})
+        name = urllib.parse.unquote(path[len("/slides/"):])
+        parts = name.split("/")
+        ext = os.path.splitext(name)[1].lower()
+        f = os.path.join(HERE, "slides", *parts)
+        if (not all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", x) for x in parts) or parts[0] == "source"
+                or ext not in self.PRESENT_TYPES or not os.path.isfile(f)):
             return self._send(404, b"not found")
         with open(f, "rb") as fh:
             self._send(200, fh.read(), self.PRESENT_TYPES[ext])

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ring embed slide test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; border-radius: 0; box-shadow: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f0efeb; color: #111; font-family: Inter, system-ui, sans-serif; }
+  .slide { position: absolute; inset: 0; visibility: hidden; display: flex; }
+  .slide.active { visibility: visible; }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+  .title { flex-direction: column; justify-content: center; padding: 0 8vw; }
+  .title h1 { font-weight: 500; font-size: 6vw; margin: 12px 0 0; letter-spacing: -.02em; }
+  .half { flex: 1 1 50%; min-width: 0; position: relative; }
+  .text { padding: 0 6vw; display: flex; flex-direction: column; justify-content: center; border-right: 1px solid #111; }
+  .text h2 { font-weight: 500; font-size: 3.2vw; margin: 12px 0 20px; letter-spacing: -.01em; }
+  .text p { font-size: 1.5vw; line-height: 1.5; margin: 0 0 .6em; max-width: 36em; }
+  .nav { position: fixed; bottom: 14px; display: flex; align-items: center; gap: 10px; z-index: 10; }
+  .nav.left { left: 16px; } .nav.right { right: 16px; }
+  .nav button { font: inherit; background: none; color: #111; border: 1px solid #111; padding: 6px 12px; cursor: pointer; }
+  .nav button:hover { background: #111; color: #f0efeb; }
+  .hint { position: fixed; left: 0; right: 0; bottom: 20px; text-align: center; font-size: 11px; opacity: .6; pointer-events: none; z-index: 5; }
+</style>
+
+<!-- RING EMBED START (style) -->
+<style>
+  .ring-embed { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .ring-embed .ring-phone { position: absolute; left: 50%; top: 50%; width: 390px; height: 700px;
+    margin: -350px 0 0 -195px; transform-origin: center center; border: 1px solid #111; background: #f0efeb; }
+  .ring-embed iframe { display: block; width: 390px; height: 700px; border: 0; pointer-events: none; }
+  .ring-embed.interactive iframe { pointer-events: auto; }
+</style>
+<!-- RING EMBED END (style) -->
+</head>
+<body>
+
+<section class="slide active title">
+  <div class="mono">Test deck / 01</div>
+  <h1>Generative jewelry</h1>
+  <div class="mono" style="margin-top:24px">Press right arrow or space</div>
+</section>
+
+<section class="slide">
+  <div class="half text">
+    <div class="mono">Parameters</div>
+    <h2>Five parameters shape the ring</h2>
+    <p>Placeholder text. Each parameter moves one quality of the form.</p>
+    <p>Change one and the whole ring responds, never breaking castability.</p>
+    <p>The phone on the right is the live configurator, running in demo mode.</p>
+    <p>It stays loaded while you move between slides.</p>
+  </div>
+  <div class="half">
+<!-- RING EMBED START (markup) -->
+<div class="ring-embed" data-src="http://localhost:8000/?demo=1">
+  <div class="ring-phone">
+    <iframe src="http://localhost:8000/?demo=1" width="390" height="700" loading="eager" scrolling="no"></iframe>
+  </div>
+</div>
+<!-- RING EMBED END (markup) -->
+  </div>
+</section>
+
+<section class="slide">
+  <div style="flex:1;min-width:0;position:relative">
+<!-- RING EMBED START (markup) -->
+<div class="ring-embed" data-src="http://localhost:8000/?demo=1">
+  <div class="ring-phone">
+    <iframe src="http://localhost:8000/?demo=1" width="390" height="700" loading="eager" scrolling="no"></iframe>
+  </div>
+</div>
+<!-- RING EMBED END (markup) -->
+  </div>
+</section>
+
+<div class="nav left"><button id="prev" class="mono">&larr; Prev</button><button id="next" class="mono">Next &rarr;</button></div>
+<div class="nav right mono" id="counter">1 / 3</div>
+<div class="hint mono">Press i to toggle phone interaction (currently off)</div>
+
+<!-- RING EMBED START (script) -->
+<script>
+(function () {
+  var W = 390, H = 700, FILL = 0.92;
+  var embeds = Array.prototype.slice.call(document.querySelectorAll('.ring-embed'));
+  function fit(el) {
+    var phone = el.querySelector('.ring-phone');
+    var w = el.clientWidth, h = el.clientHeight;
+    if (!phone || !w || !h) return; // hidden or not laid out: skip, re-measure later
+    phone.style.transform = 'scale(' + (Math.min(w / W, h / H) * FILL) + ')';
+  }
+  function fitAll() { embeds.forEach(fit); }
+  embeds.forEach(function (el) {
+    var src = el.getAttribute('data-src'), f = el.querySelector('iframe');
+    if (src && f && f.getAttribute('src') !== src) f.setAttribute('src', src);
+    if (window.ResizeObserver) new ResizeObserver(function () { fit(el); }).observe(el);
+    if (window.IntersectionObserver) new IntersectionObserver(function () { fit(el); }).observe(el);
+    fit(el);
+  });
+  window.addEventListener('resize', fitAll);
+  window.addEventListener('load', fitAll);
+  document.addEventListener('ring-embed-refresh', fitAll); // dispatch after changing slides if needed
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'i' || e.key === 'I') {
+      var on = !embeds[0] || !embeds[0].classList.contains('interactive');
+      embeds.forEach(function (el) { el.classList.toggle('interactive', on); });
+      var h = document.querySelector('.hint');
+      if (h) h.textContent = 'Press i to toggle phone interaction (currently ' + (on ? 'on' : 'off') + ')';
+    }
+  });
+})();
+</script>
+<!-- RING EMBED END (script) -->
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide')), cur = 0;
+  var counter = document.getElementById('counter');
+  function go(n) {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, i) { s.classList.toggle('active', i === cur); });
+    counter.textContent = (cur + 1) + ' / ' + slides.length;
+    document.dispatchEvent(new Event('ring-embed-refresh'));
+  }
+  document.getElementById('prev').onclick = function () { go(cur - 1); };
+  document.getElementById('next').onclick = function () { go(cur + 1); };
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(cur + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
+  });
+})();
+</script>
+</body>
+</html>

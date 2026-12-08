@@ -13,6 +13,7 @@ Bigger jobs, delegation and model choice: [`WORKFLOWS.md`](WORKFLOWS.md). Follow
 * `server.py`, `index.html`, `design_worker.py` : the site, in the root
 * `studio/` : local build and screenshot tools (`studio/README.md`)
 * `.claude/agents/` : optional helpers
+* slides/ : the presentation deck, served at /slides/. Independent of the rules here: see slides/CLAUDE.md
 
 ## Ground rules
 
