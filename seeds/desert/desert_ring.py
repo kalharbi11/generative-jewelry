@@ -28,7 +28,7 @@ GEOMETRY
             ridge mix 0.1 -> 0.8, valley power 1.0 -> 2.6, octaves 3 -> 5
   melt      crisp  ..................................  molten, folded, soft
             domain warp 0.3 -> 1.9, softening 0.06 -> 0.30 mm
-  erosion   solid  ..................................  caves + nested honeycomb
+  erosion   (shown as Scale) ripples ................  broad dunes (caves/honeycomb off)
             caves 0 -> 0.55, honeycomb 0 -> 0.9 density, cup depth
   lace      plain thin shank  .......................  strands and see-through
             gaps on the lower sides and bottom, reaching up the sides
@@ -949,22 +949,23 @@ def map_controls(form=50, ridge=50, melt=50, erosion=50, lace=50, ring_size=8.5,
     P["dune_side"] = 0.12 + 0.3 * t["form"]
     P["top_focus"] = 1.6 - 0.7 * t["form"]
     P["edge_wobble"] = (0.15 + 0.35 * t["form"]) * k
-    P["dune_size"] = 5.5 * k
-    # ---- 2 ridge: soft dunes -> knife crests over broad flats
-    P["dune_ridge"] = 0.1 + 0.7 * t["ridge"]
-    P["dune_pow"] = 1.0 + 1.6 * t["ridge"]
-    P["dune_oct"] = 3 + int(round(2 * t["ridge"]))
-    P["dune_gain"] = 0.42 + 0.1 * t["ridge"]
+    # ---- 2 ridge: soft dunes -> crisp crests (kept gentle: smooth is the look)
+    P["dune_ridge"] = 0.05 + 0.55 * t["ridge"]
+    P["dune_pow"] = 1.0 + 0.8 * t["ridge"]
+    P["dune_oct"] = 2 + int(round(2 * t["ridge"]))
+    P["dune_gain"] = 0.35 + 0.1 * t["ridge"]
     # ---- 3 melt: flow warp + softening
-    P["dune_warp"] = (0.3 + 1.6 * t["melt"]) * min(I, 1.2)
-    P["melt"] = (0.08 + 0.32 * t["melt"]) * k
-    # ---- 4 erosion: caves + honeycomb
-    P["cav_amt"] = 0.9 * t["erosion"] ** 0.8
+    P["dune_warp"] = (0.2 + 1.2 * t["melt"]) * min(I, 1.2)
+    P["melt"] = (0.15 + 0.35 * t["melt"]) * k
+    # ---- 4 scale (the old "erosion" slot, key kept so codes and the site stay valid):
+    # dune wavelength, small ripples -> a few broad dunes. Caves and honeycomb are off.
+    P["dune_size"] = (3.0 * (14.0 / 3.0) ** t["erosion"]) * k   # 3 .. 14 mm, 6.5 at 50
+    P["cav_amt"] = 0.0
     P["cav_size"] = (3.0 + 0.8 * t["form"]) * k
-    P["hc_amt"] = 0.95 * t["erosion"] ** 0.6
-    P["hc_size"] = (2.6 - 0.4 * t["erosion"]) * k
+    P["hc_amt"] = 0.0
+    P["hc_size"] = 2.6 * k
     P["hc_wall"] = 0.6
-    P["hc_depth"] = 0.55 + 0.5 * t["erosion"]
+    P["hc_depth"] = 0.55
     # ---- 5 lace: strands and gaps on the lower sides and bottom
     P["lace_amt"] = min(1.0, 1.4 * t["lace"])
     P["lace_reach"] = -0.75 + 0.6 * t["lace"]   # how far up the sides it reaches
