@@ -21,7 +21,7 @@ The owner's presentation deck. One HTML file, `deck.html`, a 1920x1080 stage sca
 3. Commit and push to `main` (repo kalharbi11/generative-jewelry, public). A GitHub Action runs `ring-update` on the Vultr server.
 4. Open the live `/slides/` URL and check.
 
-## The phone on slide 02 "The product"
+## The phone on slide 03 "The product"
 * `.phone` holds an iframe of `/?demo=1`, the site's self-playing demo. Add `&pace=1.5` to speed it up.
 * The deck sends `ring:play` and `ring:pause` postMessages to it.
 * If the site does not answer (deck opened from disk), it shows `media/ring_demo.webm`.

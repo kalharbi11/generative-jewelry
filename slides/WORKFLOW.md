@@ -10,7 +10,7 @@ The fast loop.
 4. Publish: `git add slides` then commit and `git push origin main`.
    * Commit email: the repo's local git config uses the GitHub noreply address. Pushes with a private email are rejected. Do not change it.
 5. Verify the deploy: `gh run list --limit 3`. Wait for "Deploy to server" to pass.
-6. Open the live `/slides/` URL and check the change. Slide 02 needs the live phone to answer, or the video fallback.
+6. Open the live `/slides/` URL and check the change. Slide 03 needs the live phone to answer, or the video fallback.
 
 Notes
 * File names: underscores, no spaces.
