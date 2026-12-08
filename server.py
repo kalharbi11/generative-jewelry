@@ -55,6 +55,7 @@ import hmac
 import http.client
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -529,8 +530,28 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(spec).encode("utf-8"), "application/json")
         elif path == "/health":
             self._send(200, b"ok")
+        elif path == "/present" or path.startswith("/present/"):
+            self.present(path)
         else:
             self._send(404, b"not found")
+
+    # /present/ : slide decks for talks (files in present/, flat, no subfolders). The decks
+    # embed the live configurator as an iframe of /?demo=1 on the same address.
+    PRESENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
+                     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml",
+                     ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4", ".pdf": "application/pdf"}
+
+    def present(self, path):
+        if path in ("/present", "/present/"):
+            return self._send(302, b"", extra={"Location": "/present/index.html"})
+        name = urllib.parse.unquote(path[len("/present/"):])
+        ext = os.path.splitext(name)[1].lower()
+        f = os.path.join(HERE, "present", name)
+        if (not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or ext not in self.PRESENT_TYPES
+                or not os.path.isfile(f)):
+            return self._send(404, b"not found")
+        with open(f, "rb") as fh:
+            self._send(200, fh.read(), self.PRESENT_TYPES[ext])
 
     def do_POST(self):
         if self.is_field():
