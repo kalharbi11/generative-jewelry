@@ -351,7 +351,7 @@ const DESIGNS = {
   rock:   { no: '01', name: 'Quarry',
             lede: 'Quarry — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
   desert: { no: '02', name: 'Dunes',
-            lede: 'Dunes — a band shaped by wind and heat: smooth dunes across the top, from fine ripples to a few broad swells, a molten skin, and lace on the underside. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
+            lede: 'Dunes — a band shaped by wind and heat: smooth dunes across the top, from fine ripples to broad swells, bent by the wind into winding, crossing crests. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
 };
 let design = 'rock';
 
@@ -386,9 +386,9 @@ const META = {
   melt:    { label: 'Melt',    ends: ['crisp', 'molten'],
              word: (t, k) => 'Melt ' + ((0.15 + 0.35 * t) * k).toFixed(2) + '\u00a0mm' },
   erosion: { label: 'Scale',   ends: ['ripples', 'dunes'],   // key kept as 'erosion'; maps to dune_size
-             word: (t, k) => 'Dunes ' + (3 * Math.pow(14 / 3, t) * k).toFixed(1) + '\u00a0mm\u00a0apart' },
-  lace:    { label: 'Lace',    ends: ['plain', 'lace'],
-             word: t => t === 0 ? 'Plain shank' : Math.round(100 * Math.min(1, 1.4 * t)) + '%\u00a0lace' },
+             word: (t, k) => 'Dunes ' + (2.5 * Math.pow(3.6, t) * k).toFixed(1) + '\u00a0mm\u00a0apart' },
+  lace:    { label: 'Wind',    ends: ['still', 'gusty'],   // key kept as 'lace'; maps to dune_wind
+             word: t => ['Straight', 'Gentle', 'Winding', 'Crossing', 'Wild'][Math.min(4, Math.floor(t * 5))] + ' crests' },
  },
 };
 

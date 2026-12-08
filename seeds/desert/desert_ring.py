@@ -348,32 +348,53 @@ def profile(P, G):
     return T, W, tw, lw
 
 
+def _dune_wave(phase, asym, q):
+    """one dune profile per 2 pi: a long gentle windward slope up to the crest,
+    a short steep slip face down. q 1 = knife crest, 2+ = rounded crest."""
+    f = np.mod(phase / TWO_PI, 1.0)
+    tri = np.where(f < asym, f / asym, (1.0 - f) / (1.0 - asym))
+    h = 1.0 - (1.0 - tri) ** q                   # crest shape
+    return h * h * (3.0 - 2.0 * h) * 0.35 + h * 0.65   # soft troughs
+
+
 def dunes(P, G, T, W, tw):
-    """2D relief on the band, (nt, ny): radial height added to the dome"""
+    """2D relief on the band, (nt, ny): radial height added to the dome.
+    Transverse dunes: crests run across the band, a whole number of them
+    around the ring (so the spacing is even all the way round, never one-sided).
+    Wind bends the crests into sinuous, crossing lines and varies their height."""
     Rr = G.R_in + 1.5
-    ct = np.cos(G.th)[:, None]
-    st = np.sin(G.th)[:, None]
-    X = Rr * ct + 0 * G.y[None, :]
-    Z = Rr * st + 0 * G.y[None, :]
-    Y = G.y[None, :] + 0 * ct
-    sz = max(P["dune_size"], 0.1)
-    x, y, z = X / sz, Y / sz, Z / sz
-    pw = Perlin(P["melt_seed"] * 31 + 5)
-    w = P["dune_warp"]
-    if w > 0:
-        x2 = x + w * 1.3 * pw.fbm(x * 0.7 + 11.3, y * 0.7 + 3.1, z * 0.7 + 0.37, 3)
-        y2 = y + w * 1.3 * pw.fbm(x * 0.7 + 5.9, y * 0.7 + 41.2, z * 0.7 + 0.71, 3)
-        z2 = z + w * 1.3 * pw.fbm(x * 0.7 + 23.1, y * 0.7 + 7.7, z * 0.7 + 9.3, 3)
-        x, y, z = x2, y2, z2
+    th = G.th[:, None].astype(np.float64)
+    y = G.y[None, :].astype(np.float64)
+    sz = max(P["dune_size"], 0.5)
+    N = max(2, int(round(TWO_PI * Rr / sz)))      # dunes around the ring
+    wavelen = TWO_PI * Rr / N
+    wind = P["dune_wind"]
+    # periodic noise coordinates (scaled to the dune size)
+    cx = np.cos(th) * Rr / sz + 0 * y
+    cz = np.sin(th) * Rr / sz + 0 * y
+    cy = y / sz + 0 * th
+    pw = Perlin(P["lace_seed"] * 31 + 5)
+    pm = Perlin(P["melt_seed"] * 31 + 6)
     pf = Perlin(P["form_seed"] * 31 + 1)
+    # sinuous crests: bend the phase along the band and around the ring
+    bend = (0.25 + 1.9 * wind) * pw.fbm(cx * 0.6, cy * 0.6, cz * 0.6, 2)
+    bend = bend + P["dune_warp"] * 0.5 * pm.fbm(cx * 1.3 + 7.1, cy * 1.3, cz * 1.3, 2)
+    skew = wind * 0.9 * pf.fbm(cx * 0.35 + 3.3, 0.5, cz * 0.35, 1)   # crest angle drifts
+    phase = N * th + TWO_PI * (bend + skew * y / wavelen)
+    asym, q = P["dune_asym"], P["dune_q"]
+    h1 = _dune_wave(phase, asym, q)
+    # a second, smaller set crossing at an angle (star / crossing dunes)
     pr = Perlin(P["ridge_seed"] * 31 + 2)
-    n = pf.fbm(x, y, z, P["dune_oct"], gain=P["dune_gain"])
-    nr = pr.fbm(x * 0.8, y * 0.8, z * 0.8, P["dune_oct"], gain=P["dune_gain"])
-    smooth = 0.5 + 0.5 * np.clip(n / 0.45, -1, 1)
-    ridged = (1.0 - np.abs(np.clip(nr / 0.45, -1, 1))) ** 2
-    h = smooth * (1 - P["dune_ridge"]) + ridged * P["dune_ridge"]
-    lo, hi = np.percentile(h, 1.0), np.percentile(h, 99.5)
-    h = np.clip((h - lo) / max(hi - lo, 1e-6), 0, 1) ** P["dune_pow"]
+    N2 = max(3, int(round(N * 1.6)))
+    bend2 = (0.3 + 1.5 * wind) * pr.fbm(cx * 0.8 + 19.0, cy * 0.8, cz * 0.8, 2)
+    phase2 = N2 * th + TWO_PI * (bend2 - 0.8 * y / wavelen)
+    h2 = _dune_wave(phase2, 1.0 - asym, q)
+    mix = 0.12 + 0.3 * wind
+    h = h1 * (1 - mix) + h2 * mix
+    # big dunes and small ones: slow height variation
+    var = 0.5 + 0.5 * np.clip(0.5 + 1.4 * pf.fbm(cx * 0.3 + 40.0, cy * 0.3, cz * 0.3, 2), 0, 1)
+    h = h * (1.0 - wind * 0.6 + wind * 0.6 * var)
+    h = np.clip(h, 0, 1) ** P["dune_pow"]
     amp = P["dune_amp"] * (P["dune_side"] + (1 - P["dune_side"]) * tw)[:, None]
     return (amp * (h - P["dune_base"])).astype(np.float32)
 
@@ -830,8 +851,8 @@ STAGE_KEYS = {
     "band": ["ring_size", "res", "wall_bottom", "wall_side", "wall_top", "width_bottom", "width_side",
              "width_top", "top_focus", "dome_p", "core_t", "core_w", "liner_t", "lace_amt", "edge_wobble", "dune_amp",
              "dune_size", "dune_oct", "dune_gain", "dune_ridge", "dune_pow", "dune_base", "dune_side",
-             "dune_warp", "lace_reach", "lace_width", "lace_thick", "budget_g",
-             "form_seed", "ridge_seed", "melt_seed"],
+             "dune_warp", "dune_wind", "dune_asym", "dune_q", "lace_reach", "lace_width", "lace_thick",
+             "budget_g", "form_seed", "ridge_seed", "melt_seed", "lace_seed"],
     "lace": ["lace_amt", "lace_cell", "lace_stretch", "lace_wall", "lace_seed", "min_feat", "melt"],
     "erosion": ["cav_amt", "cav_size", "cav_radius", "cav_mouth", "cav_rough", "hc_amt", "hc_size",
                 "hc_levels", "hc_shrink", "hc_wall", "hc_depth", "erosion_seed"],
@@ -949,28 +970,30 @@ def map_controls(form=50, ridge=50, melt=50, erosion=50, lace=50, ring_size=8.5,
     P["dune_side"] = 0.12 + 0.3 * t["form"]
     P["top_focus"] = 1.6 - 0.7 * t["form"]
     P["edge_wobble"] = (0.15 + 0.35 * t["form"]) * k
-    # ---- 2 ridge: soft dunes -> crisp crests (kept gentle: smooth is the look)
-    P["dune_ridge"] = 0.05 + 0.55 * t["ridge"]
-    P["dune_pow"] = 1.0 + 0.8 * t["ridge"]
-    P["dune_oct"] = 2 + int(round(2 * t["ridge"]))
-    P["dune_gain"] = 0.35 + 0.1 * t["ridge"]
+    # ---- 2 ridge: rounded crests -> knife slip-face crests
+    P["dune_q"] = 2.6 - 1.6 * t["ridge"]
+    P["dune_asym"] = 0.55 + 0.25 * t["ridge"]     # windward share of each dune
+    P["dune_pow"] = 1.0 + 0.6 * t["ridge"]
+    P["dune_ridge"] = t["ridge"]; P["dune_oct"] = 2; P["dune_gain"] = 0.4   # (old noise path, unused)
     # ---- 3 melt: flow warp + softening
     P["dune_warp"] = (0.2 + 1.2 * t["melt"]) * min(I, 1.2)
     P["melt"] = (0.15 + 0.35 * t["melt"]) * k
     # ---- 4 scale (the old "erosion" slot, key kept so codes and the site stay valid):
     # dune wavelength, small ripples -> a few broad dunes. Caves and honeycomb are off.
-    P["dune_size"] = (3.0 * (14.0 / 3.0) ** t["erosion"]) * k   # 3 .. 14 mm, 6.5 at 50
+    P["dune_size"] = (2.5 * 3.6 ** t["erosion"]) * k   # 2.5 .. 9 mm, 4.7 at 50
     P["cav_amt"] = 0.0
     P["cav_size"] = (3.0 + 0.8 * t["form"]) * k
     P["hc_amt"] = 0.0
     P["hc_size"] = 2.6 * k
     P["hc_wall"] = 0.6
     P["hc_depth"] = 0.55
-    # ---- 5 lace: strands and gaps on the lower sides and bottom
-    P["lace_amt"] = min(1.0, 1.4 * t["lace"])
-    P["lace_reach"] = -0.75 + 0.6 * t["lace"]   # how far up the sides it reaches
-    P["lace_width"] = (0.4 + 2.6 * t["lace"]) * kt
-    P["lace_thick"] = 0.55 * t["lace"] * kt
+    # ---- 5 wind (the old "lace" slot, key kept): straight parallel crests ->
+    # sinuous, crossing dunes of mixed height. Lace is off.
+    P["dune_wind"] = t["lace"]
+    P["lace_amt"] = 0.0
+    P["lace_reach"] = -0.75
+    P["lace_width"] = 0.0
+    P["lace_thick"] = 0.0
     P["lace_cell"] = 2.6 * k
     P["lace_wall"] = 0.7
     return P, c

@@ -8,10 +8,10 @@ What each control looks like, with the commands to see it: `LOOK.md`.
 | control | physical effect |
 |---|---|
 | form | master: dune amplitude 0.9 to 2.8 mm (`dune_amp`; the site readout shows 0.65 of it), top width 5.6 to 8.4, wall top 2.5 to 3.7, how far relief reaches down the sides; scales melt warp and cave size |
-| ridge | soft rolling dunes to crisper crests: ridge mix 0.05 to 0.6, power 1.0 to 1.8, octaves 2 to 4 |
+| ridge | rounded to knife crests: crest shape `dune_q` 2.6 to 1.0, windward share `dune_asym` 0.55 to 0.8 (steep slip face) |
 | melt | crisp to molten: domain warp (0.2 to 1.4) x form intensity, softening 0.15 to 0.50 mm |
-| erosion | shown as **Scale** on the site: dune wavelength `dune_size` 3 to 14 mm (6.5 at 50), ripples to broad dunes. Caves and honeycomb are off (`cav_amt`, `hc_amt` 0); key kept so codes stay valid |
-| lace | plain thin shank to strands and see-through gaps on the lower sides and bottom; strands add metal (`lace_thick` 0 to 0.55 mm), so weight rises with lace |
+| erosion | shown as **Scale** on the site: dune wavelength `dune_size` 2.5 to 9 mm (4.7 at 50), a whole number of crests around the ring. Caves and honeycomb are off (`cav_amt`, `hc_amt` 0); key kept so codes stay valid |
+| lace | shown as **Wind**: `dune_wind` 0 to 1, straight parallel crests to winding, crossing dunes of mixed height. Lace is off (`lace_amt` 0); key kept |
 
 ## Engine
 A 3D density field `rho` (metal where rho > 0) on a cylindrical grid: around the ring (theta, periodic),
