@@ -1,4 +1,4 @@
-# Seed 02: Desert
+# Seed 02: Desert (shown on the site as Dunes)
 
 Wind and heat. Dunes on a heavy top, a molten folded skin, caves and honeycomb worn into the top,
 and a lace of strands dissolving the underside. The bore stays an exact cylinder.
@@ -8,9 +8,9 @@ What each control looks like, with the commands to see it: `LOOK.md`.
 | control | physical effect |
 |---|---|
 | form | master: dune amplitude 0.9 to 2.8 mm (`dune_amp`; the site readout shows 0.65 of it), top width 5.6 to 8.4, wall top 2.5 to 3.7, how far relief reaches down the sides; scales melt warp and cave size |
-| ridge | soft rolling dunes to knife crests: ridge mix 0.1 to 0.8, valley power, octaves 3 to 5 |
-| melt | crisp to molten: domain warp (0.3 to 1.9) x form intensity, softening 0.08 to 0.40 mm |
-| erosion | solid to caves (`cav_amt` 0 to 0.9) plus honeycomb cups (`hc_amt` 0 to 0.95, depth 0.55 to 1.05) |
+| ridge | soft rolling dunes to crisper crests: ridge mix 0.05 to 0.6, power 1.0 to 1.8, octaves 2 to 4 |
+| melt | crisp to molten: domain warp (0.2 to 1.4) x form intensity, softening 0.15 to 0.50 mm |
+| erosion | shown as **Scale** on the site: dune wavelength `dune_size` 3 to 14 mm (6.5 at 50), ripples to broad dunes. Caves and honeycomb are off (`cav_amt`, `hc_amt` 0); key kept so codes stay valid |
 | lace | plain thin shank to strands and see-through gaps on the lower sides and bottom; strands add metal (`lace_thick` 0 to 0.55 mm), so weight rises with lace |
 
 ## Engine

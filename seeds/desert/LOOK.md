@@ -1,4 +1,5 @@
-# Desert: how it looks
+# Desert (Dunes): how it looks
+2026-12-08: erosion is now Scale and ridge/melt are softer; only the erosion row below is re-shot.
 From real sweeps, 2026-11-30, `desert_ring 0.1`, all seeds 0, size 8.5. Numbers: silver weight, band width.
 The studio look (all 50): 4.43 g, min wall 1.19 mm (grid effect, see SEED.md), width 2.5 to 6.5 mm.
 Lighter and wider-topped than Rock (6.47 g): a low dune crest on a thin band.
@@ -9,7 +10,7 @@ Lighter and wider-topped than Rock (6.47 g): a low dune crest on a thin band.
 | form | low smooth crest, a few pits; 3.43 g, top 5.1 mm | studio look | tall jagged crest, dunes reach down the sides; 6.04 g, top 7.6 mm | `hero,detail` |
 | ridge | broad soft swells; 5.0 g | rounded dunes | more, sharper small crests; 4.2 g. Subtle at 256 px | `detail` |
 | melt | crisper, more defined bumps; 4.57 g | soft | smoother, flowing skin, less detail; 4.23 g. Subtle at 256 px | `detail` |
-| erosion | solid top, no cups; 5.12 g, min wall 1.36 | some cups | rows of deep cups across the top; 4.5 g | `detail` |
+| erosion (Scale) | fine close ripples; 5.39 g | rolling dunes; 5.15 g | a few broad smooth swells; 4.83 g | `hero,detail` |
 | lace | plain smooth shank; 4.24 g, bottom 2.2 mm | barely visible | strands and see-through gaps on the underside; 4.56 g | `under` (the only clear view; `low` barely shows it) |
 
 Notes:

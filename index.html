@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rock — Seed 01</title>
-<meta name="description" content="Rock, seed 01: a made-to-order ring in 925 silver. Shape it with five parameters.">
+<title>Quarry — Seed 01</title>
+<meta name="description" content="Quarry, seed 01: a made-to-order ring in 925 silver. Shape it with five parameters.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
@@ -275,13 +275,13 @@
   </header>
 
   <nav class="seeds mono" aria-label="Seeds">
-    <a href="#" data-design="rock" aria-current="page">01 Rock</a>
-    <a href="#" data-design="desert">02 Desert</a><span class="soon">03 —</span><span class="soon">04 —</span><span class="soon">05 —</span>
+    <a href="#" data-design="rock" aria-current="page">01 Quarry</a>
+    <a href="#" data-design="desert">02 Dunes</a><span class="soon">03 —</span><span class="soon">04 —</span><span class="soon">05 —</span>
   </nav>
 
   <main class="app">
     <section class="intro" aria-label="About this ring">
-      <p class="lede" id="lede">Rock — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.</p>
+      <p class="lede" id="lede">Quarry — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.</p>
       <dl class="spec">
         <dt class="mono mute">Specimen</dt><dd class="code" id="s-code">—</dd>
         <dt class="mono mute">Material</dt><dd>925 sterling silver</dd>
@@ -348,10 +348,10 @@ const CONFIG = {
 
 // The seeds (designs). Each one is a script on the server (rock_ring.py, desert_ring.py).
 const DESIGNS = {
-  rock:   { no: '01', name: 'Rock',
-            lede: 'Rock — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
-  desert: { no: '02', name: 'Desert',
-            lede: 'Desert — a band shaped by wind and heat: dunes across the top, a molten skin, caves and honeycomb worn in, and lace on the underside. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
+  rock:   { no: '01', name: 'Quarry',
+            lede: 'Quarry — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
+  desert: { no: '02', name: 'Dunes',
+            lede: 'Dunes — a band shaped by wind and heat: smooth dunes across the top, from fine ripples to a few broad swells, a molten skin, and lace on the underside. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
 };
 let design = 'rock';
 
@@ -384,9 +384,9 @@ const META = {
   ridge:   { label: 'Ridge',   ends: ['soft', 'sharp'],
              word: t => ['Rolling', 'Soft', 'Ridged', 'Sharp', 'Knife'][Math.min(4, Math.floor(t * 5))] + ' crests' },
   melt:    { label: 'Melt',    ends: ['crisp', 'molten'],
-             word: (t, k) => 'Melt ' + ((0.08 + 0.32 * t) * k).toFixed(2) + '\u00a0mm' },
-  erosion: { label: 'Erosion', ends: ['solid', 'eroded'],
-             word: t => t === 0 ? 'Solid' : Math.round(95 * Math.pow(t, 0.6)) + '%\u00a0eroded' },
+             word: (t, k) => 'Melt ' + ((0.15 + 0.35 * t) * k).toFixed(2) + '\u00a0mm' },
+  erosion: { label: 'Scale',   ends: ['ripples', 'dunes'],   // key kept as 'erosion'; maps to dune_size
+             word: (t, k) => 'Dunes ' + (3 * Math.pow(14 / 3, t) * k).toFixed(1) + '\u00a0mm\u00a0apart' },
   lace:    { label: 'Lace',    ends: ['plain', 'lace'],
              word: t => t === 0 ? 'Plain shank' : Math.round(100 * Math.min(1, 1.4 * t)) + '%\u00a0lace' },
  },
