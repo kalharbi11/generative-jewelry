@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Seed Jewelry · Business plan</title>
+<title>Seeds · Business plan</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--
   BUSINESS PLAN DECK. One file. Every slide is a <section class="slide"> on a fixed 1920 x 1080 stage.
@@ -280,6 +280,14 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
 @media print{@page{size:1920px 1080px;margin:0}html,body{height:auto;overflow:visible;background:none}
   #stage{position:static;transform:none!important;zoom:1!important;width:auto;height:auto;display:block;padding:0}
   .slide{position:relative;display:flex!important;width:1920px;height:1080px;break-after:page}}
+
+/* light boxes: grey panels in place of the black ones (easier to read) */
+.led,.econ .dk,.tot2 .dk,.road .goal,.paths .dk{background:var(--stage);color:var(--ink)}
+.led{border:2px solid var(--ink)}
+.led .lab,.econ .dk .lab,.tot2 .dk .lab,.road .goal .lab,.paths .dk .lab{color:var(--mute)}
+.led div,.paths .dk li{border-color:#c9c7c1}
+.cover h1{font-size:150px}
+.ctl:first-of-type{margin-top:12px}
 </style>
 </head>
 <body>
@@ -290,8 +298,7 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
   <div class="l">
     <span class="lab">Business plan · Summary · December 2026</span>
     <div>
-      <h1>Seed<br>Jewelry</h1>
-      <p class="lead">Sterling silver rings that each customer shapes online. Cast to order in New York.</p>
+      <h1>Seeds</h1>
     </div>
     <div class="meta">
       <div><span class="lab">Prepared by</span>Granular Studio LLC</div>
@@ -323,8 +330,6 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
 <!-- 03 PRODUCT: text left, phone right -->
 <section class="slide demo" data-sec="2" data-m="0" data-t="The product · Seed 01 Quarry">
   <div class="l">
-    <span class="lab">02 / The product</span>
-    <h2>Seed 01, Quarry: five controls</h2>
     <div class="ctl"><span class="lab">01 Form</span><b class="box">78</b><span>Overall profile</span><i style="--x:78%"></i></div>
     <div class="ctl"><span class="lab">02 Cuts</span><b class="box">66</b><span>Number of chisel cuts</span><i style="--x:66%"></i></div>
     <div class="ctl"><span class="lab">03 Flow</span><b class="box">61</b><span>Sway of the band</span><i style="--x:61%"></i></div>
@@ -471,24 +476,21 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
           <li><span>Paid social, 3 months</span><span>$2,500</span></li>
           <li><span>10 rings for creators</span><span>$600</span></li>
           <li><span>Email list and tools</span><span>$400</span></li>
-        </ul>
-        <p class="go"><span class="lab">Opens up</span>Proof of what one ad dollar returns.</p></div>
+        </ul></div>
       <div><b>$10k</b><h3>Six months of marketing</h3>
         <ul>
           <li><span>Two shoots, a process film</span><span>$3,000</span></li>
           <li><span>Paid social, 6 months</span><span>$5,000</span></li>
           <li><span>15 rings for creators, press</span><span>$1,000</span></li>
           <li><span>A second popup</span><span>$1,000</span></li>
-        </ul>
-        <p class="go"><span class="lab">Opens up</span>A repeatable route to ten rings a week.</p></div>
+        </ul></div>
       <div><b>$20k</b><h3>A year of marketing, first hire</h3>
         <ul>
           <li><span>Photo and film, all year</span><span>$5,000</span></li>
           <li><span>Ads, 12 months</span><span>$9,000</span></li>
           <li><span>Creators, press, 3 popups</span><span>$4,000</span></li>
           <li><span>Assistant, first 3 months</span><span>$2,000</span></li>
-        </ul>
-        <p class="go"><span class="lab">Opens up</span>The founder back on design: seeds 06 and 07.</p></div>
+        </ul></div>
     </div>
     <p class="note">Rule for ads: an order must cost less to win than the $139 it earns. Target: under $70.</p>
   </div>
