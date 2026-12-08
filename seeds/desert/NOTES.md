@@ -1,6 +1,8 @@
 # Desert notes
 Format: `YYYY-MM-DD  what was tried or decided, one or two lines; numbers if you have them.` Newest first.
 
+2026-12-08  Owner: crests read as horizontal ribs, scale too weak, melt blurred everything. New 6th control `angle` (crests across -> diagonal -> along the ring, 0-80 deg). Melt now only rounds crests (`dune_round`), no warp, heights kept. Ridge = slip-face steepness. Scale 2-14 mm and dune height grows with it. Site grid uses `--n` columns.
+
 2026-12-08  Dunes rebuilt: `dunes()` is now transverse dune waves (gentle windward slope, slip face), a whole number around the ring, so big scale no longer piles relief on one side. Scale 2.5-9 mm. Lace off; lace slot is now Wind (sinuous, crossing crests). ~5.3-5.7 g.
 
 2026-12-08  Owner: smoother, scalable dunes, no erosion. `erosion` slot now drives `dune_size` 3-14 mm (site label Scale); caves/honeycomb off; ridge and melt mapped softer. 5.39 / 5.15 / 4.83 g at scale 0/50/100. Site names: Desert -> Dunes, Rock -> Quarry (labels only).

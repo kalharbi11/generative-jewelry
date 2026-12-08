@@ -60,8 +60,8 @@ VERSION = "desert_ring 0.1"
 TWO_PI = 2.0 * math.pi
 DENS_SILVER, DENS_14K, DENS_18K = 10.36, 13.07, 15.58   # g/cm3
 
-CONTROLS = ("form", "ridge", "melt", "erosion", "lace")
-SEEDS = ("form_seed", "ridge_seed", "melt_seed", "erosion_seed", "lace_seed")
+CONTROLS = ("form", "ridge", "melt", "erosion", "lace", "angle")
+SEEDS = ("form_seed", "ridge_seed", "melt_seed", "erosion_seed", "lace_seed", "angle_seed")
 SEED_MAX = 99999
 RING_SIZE = dict(name="ring_size", label="Size (US)", default=8.5, min=3.0, max=16.0, step=0.25)
 REF_ID = 11.63 + 0.8128 * 8.5
@@ -348,52 +348,50 @@ def profile(P, G):
     return T, W, tw, lw
 
 
-def _dune_wave(phase, asym, q):
-    """one dune profile per 2 pi: a long gentle windward slope up to the crest,
-    a short steep slip face down. q 1 = knife crest, 2+ = rounded crest."""
+def _dune_wave(phase, asym, r):
+    """one dune per 2 pi: a long windward slope up to the crest, a shorter slip face down.
+    r rounds the crest (melt) without lowering it: 0.02 knife .. 0.6 round."""
     f = np.mod(phase / TWO_PI, 1.0)
-    tri = np.where(f < asym, f / asym, (1.0 - f) / (1.0 - asym))
-    h = 1.0 - (1.0 - tri) ** q                   # crest shape
-    return h * h * (3.0 - 2.0 * h) * 0.35 + h * 0.65   # soft troughs
+    x = np.where(f < asym, (asym - f) / asym, (f - asym) / (1.0 - asym))   # 0 crest .. 1 trough
+    g = np.sqrt(x * x + r * r) - r
+    h = 1.0 - g / (math.sqrt(1.0 + r * r) - r)
+    return h * h * (3.0 - 2.0 * h) * 0.4 + h * 0.6    # soft troughs, crest stays at 1
 
 
 def dunes(P, G, T, W, tw):
     """2D relief on the band, (nt, ny): radial height added to the dome.
-    Transverse dunes: crests run across the band, a whole number of them
-    around the ring (so the spacing is even all the way round, never one-sided).
+    Dune waves with a crest angle (0 across the band .. 1 along the ring), a whole
+    number of waves around the ring so the spacing is even all the way round.
     Wind bends the crests into sinuous, crossing lines and varies their height."""
     Rr = G.R_in + 1.5
     th = G.th[:, None].astype(np.float64)
     y = G.y[None, :].astype(np.float64)
     sz = max(P["dune_size"], 0.5)
-    N = max(2, int(round(TWO_PI * Rr / sz)))      # dunes around the ring
-    wavelen = TWO_PI * Rr / N
+    C = TWO_PI * Rr
+    ang = P["dune_angle"] * math.radians(80.0)           # crest angle from the band axis
+    N = int(round(C * math.cos(ang) / sz))               # waves around the ring (0 = along it)
+    ky = TWO_PI * math.sin(ang) / sz                     # waves across the band
     wind = P["dune_wind"]
-    # periodic noise coordinates (scaled to the dune size)
     cx = np.cos(th) * Rr / sz + 0 * y
     cz = np.sin(th) * Rr / sz + 0 * y
     cy = y / sz + 0 * th
     pw = Perlin(P["lace_seed"] * 31 + 5)
-    pm = Perlin(P["melt_seed"] * 31 + 6)
     pf = Perlin(P["form_seed"] * 31 + 1)
-    # sinuous crests: bend the phase along the band and around the ring
-    bend = (0.25 + 1.9 * wind) * pw.fbm(cx * 0.6, cy * 0.6, cz * 0.6, 2)
-    bend = bend + P["dune_warp"] * 0.5 * pm.fbm(cx * 1.3 + 7.1, cy * 1.3, cz * 1.3, 2)
-    skew = wind * 0.9 * pf.fbm(cx * 0.35 + 3.3, 0.5, cz * 0.35, 1)   # crest angle drifts
-    phase = N * th + TWO_PI * (bend + skew * y / wavelen)
-    asym, q = P["dune_asym"], P["dune_q"]
-    h1 = _dune_wave(phase, asym, q)
-    # a second, smaller set crossing at an angle (star / crossing dunes)
-    pr = Perlin(P["ridge_seed"] * 31 + 2)
-    N2 = max(3, int(round(N * 1.6)))
-    bend2 = (0.3 + 1.5 * wind) * pr.fbm(cx * 0.8 + 19.0, cy * 0.8, cz * 0.8, 2)
-    phase2 = N2 * th + TWO_PI * (bend2 - 0.8 * y / wavelen)
-    h2 = _dune_wave(phase2, 1.0 - asym, q)
-    mix = 0.12 + 0.3 * wind
-    h = h1 * (1 - mix) + h2 * mix
+    pr = Perlin(P["ridge_seed"] * 31 + P["angle_seed"] * 7 + 2)
+    bend = (0.2 + 1.6 * wind) * pw.fbm(cx * 0.6, cy * 0.6, cz * 0.6, 2)
+    phase = N * th + ky * y + TWO_PI * bend
+    asym, r = P["dune_asym"], P["dune_round"]
+    h1 = _dune_wave(phase, asym, r)
+    # a second, smaller set crossing the first (crossing dunes), more with wind
+    N2 = int(round(C * math.cos(ang + 0.9) / (0.7 * sz)))
+    ky2 = TWO_PI * math.sin(ang + 0.9) / (0.7 * sz)
+    bend2 = (0.3 + 1.4 * wind) * pr.fbm(cx * 0.8 + 19.0, cy * 0.8, cz * 0.8, 2)
+    h2 = _dune_wave(N2 * th + ky2 * y + TWO_PI * bend2, 1.0 - asym, r)
+    mix = 0.1 + 0.3 * wind
+    h = np.maximum(h1, h2 * 0.8) * mix + h1 * (1 - mix)
     # big dunes and small ones: slow height variation
-    var = 0.5 + 0.5 * np.clip(0.5 + 1.4 * pf.fbm(cx * 0.3 + 40.0, cy * 0.3, cz * 0.3, 2), 0, 1)
-    h = h * (1.0 - wind * 0.6 + wind * 0.6 * var)
+    var = np.clip(0.5 + 1.4 * pf.fbm(cx * 0.3 + 40.0, cy * 0.3, cz * 0.3, 2), 0, 1)
+    h = h * (1.0 - 0.6 * wind + 0.6 * wind * var)
     h = np.clip(h, 0, 1) ** P["dune_pow"]
     amp = P["dune_amp"] * (P["dune_side"] + (1 - P["dune_side"]) * tw)[:, None]
     return (amp * (h - P["dune_base"])).astype(np.float32)
@@ -850,9 +848,9 @@ def signed_volume(V, F):
 STAGE_KEYS = {
     "band": ["ring_size", "res", "wall_bottom", "wall_side", "wall_top", "width_bottom", "width_side",
              "width_top", "top_focus", "dome_p", "core_t", "core_w", "liner_t", "lace_amt", "edge_wobble", "dune_amp",
-             "dune_size", "dune_oct", "dune_gain", "dune_ridge", "dune_pow", "dune_base", "dune_side",
-             "dune_warp", "dune_wind", "dune_asym", "dune_q", "lace_reach", "lace_width", "lace_thick",
-             "budget_g", "form_seed", "ridge_seed", "melt_seed", "lace_seed"],
+             "dune_size", "dune_gain", "dune_pow", "dune_base", "dune_side",
+             "dune_warp", "dune_wind", "dune_asym", "dune_round", "dune_angle", "lace_reach", "lace_width", "lace_thick",
+             "budget_g", "form_seed", "ridge_seed", "melt_seed", "lace_seed", "angle_seed"],
     "lace": ["lace_amt", "lace_cell", "lace_stretch", "lace_wall", "lace_seed", "min_feat", "melt"],
     "erosion": ["cav_amt", "cav_size", "cav_radius", "cav_mouth", "cav_rough", "hc_amt", "hc_size",
                 "hc_levels", "hc_shrink", "hc_wall", "hc_depth", "erosion_seed"],
@@ -934,15 +932,16 @@ def _num(v, default, lo, hi):
 
 
 def map_controls(form=50, ridge=50, melt=50, erosion=50, lace=50, ring_size=8.5, quality=0,
-                 form_seed=0, ridge_seed=0, melt_seed=0, erosion_seed=0, lace_seed=0):
+                 form_seed=0, ridge_seed=0, melt_seed=0, erosion_seed=0, lace_seed=0,
+                 angle=50, angle_seed=0):
     c = {
         "form": _num(form, 50, 0, 100), "ridge": _num(ridge, 50, 0, 100),
         "melt": _num(melt, 50, 0, 100), "erosion": _num(erosion, 50, 0, 100),
-        "lace": _num(lace, 50, 0, 100),
+        "lace": _num(lace, 50, 0, 100), "angle": _num(angle, 50, 0, 100),
         "ring_size": round(_num(ring_size, 8.5, 3, 16), 2),
         "quality": int(round(_num(quality, 0, 0, 2))),
     }
-    for name, v in zip(SEEDS, (form_seed, ridge_seed, melt_seed, erosion_seed, lace_seed)):
+    for name, v in zip(SEEDS, (form_seed, ridge_seed, melt_seed, erosion_seed, lace_seed, angle_seed)):
         c[name] = int(round(_num(v, 0, 0, SEED_MAX)))
     t = dict((k, c[k] / 100.0) for k in CONTROLS)
     P = dict(FIXED)
@@ -953,6 +952,7 @@ def map_controls(form=50, ridge=50, melt=50, erosion=50, lace=50, ring_size=8.5,
     P["melt_seed"] = 37 + c["melt_seed"]
     P["erosion_seed"] = 53 + c["erosion_seed"]
     P["lace_seed"] = 71 + c["lace_seed"]
+    P["angle_seed"] = 89 + c["angle_seed"]
     # ring size: walls and widths follow 60 % of the diameter change,
     # features follow it fully, lost-wax limits and the core never shrink
     k = (11.63 + 0.8128 * c["ring_size"]) / REF_ID
@@ -970,17 +970,19 @@ def map_controls(form=50, ridge=50, melt=50, erosion=50, lace=50, ring_size=8.5,
     P["dune_side"] = 0.12 + 0.3 * t["form"]
     P["top_focus"] = 1.6 - 0.7 * t["form"]
     P["edge_wobble"] = (0.15 + 0.35 * t["form"]) * k
-    # ---- 2 ridge: rounded crests -> knife slip-face crests
-    P["dune_q"] = 2.6 - 1.6 * t["ridge"]
-    P["dune_asym"] = 0.55 + 0.25 * t["ridge"]     # windward share of each dune
-    P["dune_pow"] = 1.0 + 0.6 * t["ridge"]
-    P["dune_ridge"] = t["ridge"]; P["dune_oct"] = 2; P["dune_gain"] = 0.4   # (old noise path, unused)
-    # ---- 3 melt: flow warp + softening
-    P["dune_warp"] = (0.2 + 1.2 * t["melt"]) * min(I, 1.2)
-    P["melt"] = (0.15 + 0.35 * t["melt"]) * k
+    # ---- 2 ridge: gentle swells -> steep slip faces over flat troughs
+    P["dune_asym"] = 0.5 + 0.35 * t["ridge"]      # windward share of each dune
+    P["dune_pow"] = 0.9 + 0.8 * t["ridge"]
+    # ---- 3 melt: rounds the crests only, heights and spacing stay
+    P["dune_round"] = 0.02 + 0.6 * t["melt"] ** 1.5
+    P["dune_warp"] = 0.0
+    P["melt"] = 0.1 * k                           # light fixed skin softening
     # ---- 4 scale (the old "erosion" slot, key kept so codes and the site stay valid):
     # dune wavelength, small ripples -> a few broad dunes. Caves and honeycomb are off.
-    P["dune_size"] = (2.5 * 3.6 ** t["erosion"]) * k   # 2.5 .. 9 mm, 4.7 at 50
+    P["dune_size"] = (2.0 * 7.0 ** t["erosion"]) * k   # 2 .. 14 mm, 5.3 at 50
+    P["dune_amp"] = P["dune_amp"] * (0.65 + 0.6 * t["erosion"])   # bigger dunes stand taller
+    # ---- 6 angle: crests across the band (0) -> diagonal (50) -> along the ring (100)
+    P["dune_angle"] = t["angle"]
     P["cav_amt"] = 0.0
     P["cav_size"] = (3.0 + 0.8 * t["form"]) * k
     P["hc_amt"] = 0.0
@@ -1000,11 +1002,12 @@ def map_controls(form=50, ridge=50, melt=50, erosion=50, lace=50, ring_size=8.5,
 
 
 def build_ring(form=50, ridge=50, melt=50, erosion=50, lace=50, ring_size=8.5, quality=0,
-               form_seed=0, ridge_seed=0, melt_seed=0, erosion_seed=0, lace_seed=0, cache=None):
+               form_seed=0, ridge_seed=0, melt_seed=0, erosion_seed=0, lace_seed=0,
+               angle=50, angle_seed=0, cache=None):
     """returns (engine output dict or None, info dict)"""
     t0 = time.time()
     P, used = map_controls(form, ridge, melt, erosion, lace, ring_size, quality,
-                           form_seed, ridge_seed, melt_seed, erosion_seed, lace_seed)
+                           form_seed, ridge_seed, melt_seed, erosion_seed, lace_seed, angle, angle_seed)
     try:
         out = generate(P, cache)
     except Exception as e:      # never crash the endpoint

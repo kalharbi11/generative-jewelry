@@ -85,7 +85,7 @@
 
   /* ------------------------------------------------------------ console */
   .console { grid-area: console; display: grid; user-select: none; -webkit-user-select: none;
-             grid-template-columns: repeat(5, minmax(0, 1fr)) 220px 230px; }
+             grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)) 220px 230px; }
 
   .col { min-width: 0; padding: 18px 20px 16px; border-right: 1px solid var(--ink); transition: background .15s;
          display: grid; column-gap: 12px;
@@ -172,7 +172,7 @@
   /* ------------------------------------------------------------ laptop widths */
   @media (max-width: 1360px) {
     .app { grid-template-columns: 360px minmax(0, 1fr); }
-    .console { grid-template-columns: repeat(5, minmax(0, 1fr)) 200px 200px; }
+    .console { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)) 200px 200px; }
   }
   @media (max-width: 1080px) {
     .page { height: auto; min-height: 0; }
@@ -235,7 +235,7 @@
     .seeds { height: var(--seedbar); justify-content: flex-start; gap: 22px; padding: 0 16px; overflow-x: auto; white-space: nowrap; }
     .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
            grid-template-areas: "stage" "console" "intro"; }
-    .stage { height: calc(100svh - var(--nav) - var(--seedbar) - 5 * var(--row) - var(--bottom) - 3px); min-height: 150px; }
+    .stage { height: calc(100svh - var(--nav) - var(--seedbar) - var(--n, 5) * var(--row) - var(--bottom) - 3px); min-height: 150px; }
     .col { height: var(--row); }
     .console { border-bottom: 1px solid var(--ink); }
   }
@@ -249,10 +249,10 @@
            grid-template-rows: calc(100svh - var(--nav) - 1px) auto;
            grid-template-areas: "stage console" "intro intro"; }
     .stage { height: auto; border-bottom: 1px solid var(--ink); }
-    .console { grid-template-rows: repeat(5, minmax(0, 1fr)) var(--bottom); border-left: 1px solid var(--ink);
+    .console { grid-template-rows: repeat(var(--n, 5), minmax(0, 1fr)) var(--bottom); border-left: 1px solid var(--ink);
                border-bottom: 1px solid var(--ink); }
     .col { padding-top: 4px; padding-bottom: 4px; }
-    .col:nth-child(5) { border-bottom-color: var(--ink); }
+    .col.last { border-bottom-color: var(--ink); }
     .intro { padding-left: 22px; padding-right: 22px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -351,7 +351,7 @@ const DESIGNS = {
   rock:   { no: '01', name: 'Quarry',
             lede: 'Quarry — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
   desert: { no: '02', name: 'Dunes',
-            lede: 'Dunes — a band shaped by wind and heat: smooth dunes across the top, from fine ripples to broad swells, bent by the wind into winding, crossing crests. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
+            lede: 'Dunes — a band shaped by wind and heat: smooth dunes across the top, from fine ripples to broad swells, bent by the wind into winding, crossing crests. Six parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
 };
 let design = 'rock';
 
@@ -381,14 +381,16 @@ const META = {
  desert: {
   form:    { label: 'Form',    ends: ['low', 'tall'],
              word: (t, k) => 'Dunes ' + ((0.9 + 1.9 * t) * k * 0.65).toFixed(1) + '\u00a0mm' },
-  ridge:   { label: 'Ridge',   ends: ['soft', 'sharp'],
-             word: t => ['Rolling', 'Soft', 'Ridged', 'Sharp', 'Knife'][Math.min(4, Math.floor(t * 5))] + ' crests' },
-  melt:    { label: 'Melt',    ends: ['crisp', 'molten'],
-             word: (t, k) => 'Melt ' + ((0.15 + 0.35 * t) * k).toFixed(2) + '\u00a0mm' },
+  ridge:   { label: 'Ridge',   ends: ['gentle', 'steep'],
+             word: t => ['Gentle', 'Soft', 'Ridged', 'Steep', 'Sheer'][Math.min(4, Math.floor(t * 5))] + ' slip faces' },
+  melt:    { label: 'Melt',    ends: ['knife', 'round'],
+             word: t => ['Knife', 'Crisp', 'Soft', 'Round', 'Molten'][Math.min(4, Math.floor(t * 5))] + ' crests' },
   erosion: { label: 'Scale',   ends: ['ripples', 'dunes'],   // key kept as 'erosion'; maps to dune_size
-             word: (t, k) => 'Dunes ' + (2.5 * Math.pow(3.6, t) * k).toFixed(1) + '\u00a0mm\u00a0apart' },
+             word: (t, k) => 'Dunes ' + (2 * Math.pow(7, t) * k).toFixed(1) + '\u00a0mm\u00a0apart' },
   lace:    { label: 'Wind',    ends: ['still', 'gusty'],   // key kept as 'lace'; maps to dune_wind
              word: t => ['Straight', 'Gentle', 'Winding', 'Crossing', 'Wild'][Math.min(4, Math.floor(t * 5))] + ' crests' },
+  angle:   { label: 'Angle',   ends: ['across', 'along'],
+             word: t => Math.round(80 * t) + '\u00b0\u00a0crests' },
  },
 };
 
@@ -838,7 +840,7 @@ function buildControls() {
   CONTROLS.forEach((k, i) => {
     const m = (META[design] || {})[k] || { label: k[0].toUpperCase() + k.slice(1), ends: ['0', '100'], word: () => '' };
     const col = document.createElement('div');
-    col.className = 'col';
+    col.className = 'col' + (i === CONTROLS.length - 1 ? ' last' : '');
     col.innerHTML = `
       <span class="lab mono">${pad(i + 1)} ${m.label}</span>
       <button class="regen" aria-label="New ${m.label.toLowerCase()} variation">regenerate<span class="rv"></span></button>
@@ -1135,6 +1137,7 @@ async function loadSpec(d) {
 }
 function applySpec(spec) {
   CONTROLS = (spec && Array.isArray(spec.controls) && spec.controls.length) ? spec.controls : Object.keys(META[design]);
+  document.documentElement.style.setProperty('--n', CONTROLS.length);
   if (spec && spec.ring_size) RS = Object.assign(RS, spec.ring_size);
   for (const x of (spec && spec.designs) || []) if (DESIGNS[x.name]) DESIGNS[x.name].available = x.available;
 }

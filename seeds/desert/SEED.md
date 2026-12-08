@@ -8,9 +8,10 @@ What each control looks like, with the commands to see it: `LOOK.md`.
 | control | physical effect |
 |---|---|
 | form | master: dune amplitude 0.9 to 2.8 mm (`dune_amp`; the site readout shows 0.65 of it), top width 5.6 to 8.4, wall top 2.5 to 3.7, how far relief reaches down the sides; scales melt warp and cave size |
-| ridge | rounded to knife crests: crest shape `dune_q` 2.6 to 1.0, windward share `dune_asym` 0.55 to 0.8 (steep slip face) |
-| melt | crisp to molten: domain warp (0.2 to 1.4) x form intensity, softening 0.15 to 0.50 mm |
-| erosion | shown as **Scale** on the site: dune wavelength `dune_size` 2.5 to 9 mm (4.7 at 50), a whole number of crests around the ring. Caves and honeycomb are off (`cav_amt`, `hc_amt` 0); key kept so codes stay valid |
+| ridge | gentle to steep slip faces: windward share `dune_asym` 0.5 to 0.85, trough power 0.9 to 1.7 |
+| melt | knife to round crests only: `dune_round` 0.02 to 0.62; heights and spacing unchanged; fixed 0.1 mm skin softening |
+| erosion | shown as **Scale** on the site: dune wavelength `dune_size` 2 to 14 mm (5.3 at 50), dune height x0.65 to x1.25, a whole number of crests around the ring. Caves and honeycomb are off (`cav_amt`, `hc_amt` 0); key kept so codes stay valid |
+| angle | crest angle `dune_angle`: 0 across the band, 50 diagonal, 100 along the ring (0 to 80 deg) |
 | lace | shown as **Wind**: `dune_wind` 0 to 1, straight parallel crests to winding, crossing dunes of mixed height. Lace is off (`lace_amt` 0); key kept |
 
 ## Engine
