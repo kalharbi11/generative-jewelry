@@ -1,5 +1,7 @@
 # How we design seeds
 
+Bigger or writing-heavy jobs, and how to split them: [`WORKFLOWS.md`](../WORKFLOWS.md).
+
 ## The team at a glance
 
 ```
@@ -8,7 +10,7 @@ owner
      ├─ design lead      .claude/agents/design-lead.md     opus    form, concept, the seeds side by side
      │   ├─ seed-rock, seed-desert   (one per seed)         sonnet  one defined change to one seed
      │   └─ render-tech                                     haiku   sheets plus a factual description
-     └─ technical lead   .claude/agents/technical-lead.md  (written by the technical lead)
+     └─ technical lead   .claude/agents/technical-lead.md  speed, castability, site fit
          └─ optimizer, tech-review, site-review                     speed, castability, the site
 ```
 

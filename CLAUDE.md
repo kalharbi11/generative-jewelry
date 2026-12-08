@@ -1,4 +1,5 @@
 @AGENTS.md
+@WORKFLOWS.md
 
 # How the lead designer works here
 
@@ -7,7 +8,8 @@ The team and who to call for what: `docs/workflow.md`.
 
 ## The loop
 * Stay in one session for the loop: adjust, build, shoot, look, adjust.
-  Do not hand the loop to a helper. Helpers cost a fresh context each time.
+  Do not hand this fast seed loop to a helper: helpers cost a fresh context each time.
+  Bigger or writing-heavy jobs (docs, boilerplate, audits, parallel parts) follow `WORKFLOWS.md`.
 * Before you open a seed's code, read `seeds/<name>/SEED.md` (controls, line map of the
   generator), `LOOK.md` (what each control looks like, best views) and the top of `NOTES.md`.
 * Never read a generator whole (`rock_ring.py` is 2353 lines). Grep the function, read that range.

@@ -3,6 +3,7 @@
 Read [`README.md`](README.md) (technical) and [`CONCEPT.md`](CONCEPT.md)
 (design intent) before changing anything. For one seed, read
 `seeds/<name>/SEED.md` first. Workflow and helpers: `docs/workflow.md`.
+Bigger jobs, delegation and model choice: [`WORKFLOWS.md`](WORKFLOWS.md). Follow it.
 
 ## Layout
 

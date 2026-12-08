@@ -1180,8 +1180,81 @@ for (const a of document.querySelectorAll('.seeds a[data-design]')) {
 window.__viewer = { THREE, camera, controls, renderer, scene, geom,
   state: () => ({ busy, dirty, info: lastInfo, design, ready: !!geom.boundingSphere && !!geom.getAttribute('position') }) };
 
+// ======================================================================
+// demo mode (?demo=1): the page plays itself, for an iframe on a slide. No effect for visitors.
+//   ?demo=1            sliders move, the ring turns after every few edits, then it loops
+//   &pace=1.5          faster (or slower) playback        &autoplay=0   wait for 'ring:play'
+//   parent page:       iframe.contentWindow.postMessage('ring:play' | 'ring:pause', '*')
+// ======================================================================
+const DEMO = new URLSearchParams(location.search);
+async function runDemo() {
+  if (!DEMO.has('demo')) return;
+  const pace = Number(DEMO.get('pace')) || 1;
+  let paused = DEMO.get('autoplay') === '0';
+  addEventListener('message', e => {
+    if (e.data === 'ring:play') paused = false;
+    if (e.data === 'ring:pause') paused = true;
+  });
+  const css = document.createElement('style');
+  css.textContent = '*{cursor:none!important} #buy{pointer-events:none}';
+  document.head.append(css);
+  controls.autoRotate = false;
+  const UP = new THREE.Vector3(0, 1, 0);
+  const wait = ms => new Promise(r => setTimeout(r, ms / pace));
+  const until = async (ok, cap) => { const t0 = performance.now(); while (!ok() && performance.now() - t0 < cap) await wait(60); };
+  const ease = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+  const tween = (ms, f) => new Promise(done => {
+    const t0 = performance.now();
+    const step = () => { const t = Math.min(1, (performance.now() - t0) * pace / ms); f(ease(t)); t < 1 ? requestAnimationFrame(step) : done(); };
+    step();
+  });
+  const idle = () => until(() => !busy && !dirty, 6000);
+  const slide = async (i, to) => {                 // drag one slider to a value, then let the ring catch up
+    const k = CONTROLS[i % CONTROLS.length], el = ui[k], from = values[k];
+    el.col.classList.add('active');
+    await wait(250);
+    await tween(900 + 8 * Math.abs(to - from), e => setValue(k, from + (to - from) * e));
+    await idle();
+    await wait(450);
+    el.col.classList.remove('active');
+  };
+  const press = async (i, which) => {              // 'regen' or 'prev': another variation of one control
+    const el = ui[CONTROLS[i % CONTROLS.length]];
+    el.col.classList.add('active');
+    await wait(300);
+    el[which].click();
+    await idle();
+    await wait(700);
+    el.col.classList.remove('active');
+  };
+  const turn = (deg, ms) => {                      // orbit the camera about the ring
+    let last = 0;
+    return tween(ms, e => {
+      camera.position.sub(controls.target).applyAxisAngle(UP, (e - last) * deg * Math.PI / 180).add(controls.target);
+      last = e;
+    });
+  };
+  // three edits, a small turn; two edits, a half turn; and so on. Turns add up to 360 and the
+  // values return to 50, so the loop ends where it began.
+  const SCRIPT = [
+    ['slide', 0, 78], ['slide', 1, 66], ['slide', 4, 73], ['turn', 30, 1100],
+    ['slide', 3, 34], ['slide', 2, 61], ['turn', 180, 2600],
+    ['press', 1, 'regen'], ['slide', 0, 28], ['slide', 4, 18], ['turn', -40, 1200],
+    ['slide', 3, 72], ['slide', 2, 90], ['turn', 170, 2600],
+    ['press', 1, 'prev'], ['slide', 1, 50], ['slide', 0, 50], ['slide', 4, 50], ['turn', 20, 900],
+    ['slide', 3, 50], ['slide', 2, 50],
+  ];
+  const act = { slide, press, turn };
+  await until(() => !!geom.boundingSphere && !busy, 20000);
+  await wait(1200);
+  for (;;) for (const [what, a, b] of SCRIPT) {
+    await until(() => !paused, Infinity);
+    await act[what](a, b);
+  }
+}
+
 async function start() {
-  const hd = /^#([a-z]+)\//.exec(location.hash);       // e.g. #desert/r=...
+  const hd =/^#([a-z]+)\//.exec(location.hash);       // e.g. #desert/r=...
   if (hd && DESIGNS[hd[1]]) design = hd[1];
   let spec = await loadSpec(design);
   if (!spec && design !== 'rock') { design = 'rock'; spec = await loadSpec(design); }
@@ -1194,6 +1267,7 @@ async function start() {
   paintSpec();
   paintDesign();
   solve();
+  runDemo();
 }
 start();
 </script>
