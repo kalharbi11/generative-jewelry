@@ -248,6 +248,7 @@ current state (prints no secret values).
 | `/usr/local/bin/ring-url`, `ring-update`, `ring-logs` | helper commands | `setup.sh` | no |
 | `/etc/systemd/system/ring.service` | runs `ring-python -u server.py` as user `ring` in `/opt/ring` | `setup.sh` | no |
 | `/etc/systemd/system/ring-tunnel.service` | `cloudflared tunnel --url http://127.0.0.1:8000` | `setup.sh` | no |
+| `/etc/systemd/system/ring-slides-tunnel.service` | second quick tunnel, `--http-host-header slides.ring`: its bare address opens the slides deck (`ring-url slides`) | `setup.sh` | no |
 | `/swapfile` (+ `/etc/fstab` line) | 2 GB swap | `setup.sh` | no |
 | ufw firewall | incoming SSH only | `setup.sh` | no |
 | apt packages | `python3-numpy`, `python3-venv`, `git`, `ufw`, `curl`, `bzip2`, `cloudflared` (.deb from GitHub) | `setup.sh` | no |

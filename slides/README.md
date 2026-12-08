@@ -3,6 +3,7 @@
 The owner's presentation deck. One HTML file, `deck.html`, a 1920x1080 stage scaled to the window.
 
 ## View
+* Own address: a second quick tunnel opens the deck at its bare address. On the server, `ring-url slides` prints it (it also shows in the deploy Action log).
 * Live: `https://<site>/slides/` opens `deck.html`. The site address is a Cloudflare quick tunnel. It can change when the server restarts. On the server, `ring-url` prints it.
 * Local: `python server.py`, then http://localhost:8000/slides/. Plain python works, but each ring change takes 5 to 9 s. PyPy is faster.
 * From disk: open `slides/deck.html` in a browser. The live phone cannot load, so the deck plays `media/ring_demo.webm` instead.
@@ -27,7 +28,7 @@ The owner's presentation deck. One HTML file, `deck.html`, a 1920x1080 stage sca
 
 ## Rules
 * File names use underscores only, no spaces. CI rejects spaces.
-* The repo is public. No secrets. `slides/source/` (business plan sources) is gitignored on purpose and is not served. Never commit it.
+* The repo is public. No secrets. The business plans are in `docs/plans/`. `slides/source/` stays gitignored and is not served.
 * Keep big files out. Video under about 5 MB.
 * The deck needs only `deck.html` and `media/`.
 * This folder is independent from the rest of the repo. See `CLAUDE.md`.

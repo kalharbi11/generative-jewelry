@@ -162,12 +162,31 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
+# a second quick tunnel with its own address that opens the slides deck (server.py sees
+# Host: slides.ring and sends / to /slides/deck.html). Same server, same port.
+cat > /etc/systemd/system/ring-slides-tunnel.service <<EOF
+[Unit]
+Description=Cloudflare quick tunnel for the slides deck
+After=network-online.target ring.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=true
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000 --http-host-header slides.ring
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 say "Helper commands"
 cat > /usr/local/bin/ring-url <<'EOF'
 #!/bin/sh
-# prints the current public address of the site
+# prints the current public address of the site; "ring-url slides" prints the slides address
 # (only the tunnel's current run, so an old address is never shown)
-ID="$(systemctl show -p InvocationID --value ring-tunnel 2>/dev/null)"
+UNIT=ring-tunnel; [ "${1:-}" = slides ] && UNIT=ring-slides-tunnel
+ID="$(systemctl show -p InvocationID --value "$UNIT" 2>/dev/null)"
 [ -n "$ID" ] || exit 0
 journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="$ID" 2>/dev/null \
   | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | grep -v '^https://api\.' | tail -1
@@ -234,18 +253,20 @@ for i in $(seq 1 60); do curl -fs -m 1 http://127.0.0.1:8000/health >/dev/null &
 curl -fs -m 2 http://127.0.0.1:8000/health >/dev/null || { echo "server did not start:"; journalctl -u ring -n 30 --no-pager -o cat; exit 1; }
 echo "server is up"
 journalctl -u ring -n 20 --no-pager -o cat | grep -E "design|Ring server" || true
-systemctl enable --now ring-tunnel.service >/dev/null 2>&1
-URL=""
-for i in $(seq 1 45); do URL="$(ring-url)"; [ -n "$URL" ] && break; sleep 1; done
+systemctl enable --now ring-tunnel.service ring-slides-tunnel.service >/dev/null 2>&1
+URL=""; SURL=""
+for i in $(seq 1 45); do URL="$(ring-url)"; SURL="$(ring-url slides)"; [ -n "$URL" ] && [ -n "$SURL" ] && break; sleep 1; done
 
 say "Done"
 if [ -n "${RING_FROM_UPDATE:-}" ]; then
   # run by ring-update from the GitHub Action: its log is public, so no studio key here
   echo "Your site:        ${URL:-starting, run ring-url in a minute}"
+  echo "Slides:           ${SURL:-starting, run ring-url slides in a minute}"
   exit 0
 fi
 if [ -n "$URL" ]; then
   echo "Your site:        $URL"
+  echo "Slides:           ${SURL:-starting, run ring-url slides in a minute}"
   echo "Studio (STL):     $URL/?studio=$KEY"
 else
   echo "The tunnel is still starting. Run  ring-url  in a minute to see the address."
@@ -254,6 +275,7 @@ fi
 echo
 echo "Keep the studio link private. Useful commands:"
 echo "  ring-url      show the public address (it changes if the server reboots)"
+echo "  ring-url slides   the slides deck's own address"
 echo "  (every push to GitHub main goes live by itself through the GitHub Action)"
 echo "  ring-update   pull new files from GitHub right now"
 echo "  ring-logs     watch the server log"

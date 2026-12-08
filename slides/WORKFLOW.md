@@ -15,4 +15,4 @@ The fast loop.
 Notes
 * File names: underscores, no spaces.
 * Video under about 5 MB.
-* Never add `slides/source/`.
+* Never add `slides/source/`. Business plans go in `docs/plans/`.
