@@ -33,7 +33,7 @@ Options, not steps: skip any you can replace with a few calls of your own.
 python studio/studio.py build rock cuts=80
 python studio/studio.py sweep rock cuts --steps 0,50,100 --views detail --size 256
 python studio/studio.py shot  rock cuts=20 + desert --views hero,detail --size 256
-python studio/studio.py stl   desert lace=70 -o /tmp/ring.stl
+python studio/studio.py stl   desert melt=70 -o /tmp/ring.stl
 ```
 Details: `studio/README.md`. New seed: `seeds/_template/README.md`.
 Do not edit `server.py`, `index.html` or `design_worker.py` for a seed change

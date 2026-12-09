@@ -17,7 +17,7 @@ Text after the command is the brief. An optional `haiku`, `sonnet` or `opus` rig
 
 | Command | What it does | Example |
 |---|---|---|
-| `/check <seed> [ring]` | Scripted review (`studio.py review`), no model, no secret. Replies with the summary table; report and sheets in the artifact. | `/check desert lace=80` |
+| `/check <seed> [ring]` | Scripted review (`studio.py review`), no model, no secret. Replies with the summary table; report and sheets in the artifact. | `/check desert melt=80` |
 | `/review <seed> [ring] [model]` | The same scripted review, then ONE model pass (sonnet, $3 cap) reads the report and sheets and writes the final report: technical and castability, site and server fit, concept and look, and a verdict. | `/review rock 50-59-84-17-51/0.3.0.0.0/8.5` |
 | `/explore <seed> <brief>` | Design exploration by that seed's expert. May edit the seed's generator. | `/explore rock try deeper cuts near the shank` |
 | `/optimize <seed>` | Optimizer. Proposals only, written to the seed's `NOTES.md`. | `/optimize desert` |

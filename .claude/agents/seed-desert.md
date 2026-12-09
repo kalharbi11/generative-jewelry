@@ -23,7 +23,7 @@ Method:
    If the form must be measured, also `python studio/studio.py stl desert <controls> -o <scratch>/before.stl` (10 s or more).
 2. Edit. The studio restarts its server by itself (`wall_ms` jumps from a few ms to a real build).
 3. The same numbers after, for the ring and the extremes the change touches (control 0 and 100;
-   `lace=100 erosion=100` together for finish or lace work; `size=3` and `size=16` for widths). Desert is slow (1.3 to 3.7 s per cold build), so keep builds few.
+   `scale=0 height=100 crest=100 melt=0` together for finish work; `size=3` and `size=16` for widths). A cold Desert build is 0.3 to 1.4 s.
    Optional: `python studio/studio.py compare <scratch>/before.stl + desert <controls>` (about 30 s; p95 surface move in mm).
 4. One sheet of the changed ring at the values it touches, e.g. `python studio/studio.py shot desert <control>=0 + desert <control>=100 --views detail --size 256`
    (add the view LOOK.md names for that control). About 4 to 15 s. Look once. The old form cannot be

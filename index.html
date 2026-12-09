@@ -351,7 +351,7 @@ const DESIGNS = {
   rock:   { no: '01', name: 'Quarry',
             lede: 'Quarry — a band shaped like a river stone. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
   desert: { no: '02', name: 'Dunes',
-            lede: 'Dunes — a band shaped by wind and heat: smooth dunes across the top, from fine ripples to broad swells, bent by the wind into winding, crossing crests. Six parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
+            lede: 'Dunes — one sand surface wrapped around the finger: from a fine wind texture to a single dune that becomes the ring, crests wandering where they will. Five parameters shape it; each one can be re-rolled into a new variation of the same seed.' },
 };
 let design = 'rock';
 
@@ -379,18 +379,16 @@ const META = {
             word: t => Math.round(35 + 35 * t) + '%\u00a0chipped' },
  },
  desert: {
-  form:    { label: 'Form',    ends: ['low', 'tall'],
-             word: (t, k) => 'Dunes ' + ((0.9 + 1.9 * t) * k * 0.65).toFixed(1) + '\u00a0mm' },
-  ridge:   { label: 'Ridge',   ends: ['gentle', 'steep'],
-             word: t => ['Gentle', 'Soft', 'Ridged', 'Steep', 'Sheer'][Math.min(4, Math.floor(t * 5))] + ' slip faces' },
-  melt:    { label: 'Melt',    ends: ['knife', 'round'],
-             word: t => ['Knife', 'Crisp', 'Soft', 'Round', 'Molten'][Math.min(4, Math.floor(t * 5))] + ' crests' },
-  erosion: { label: 'Scale',   ends: ['ripples', 'dunes'],   // key kept as 'erosion'; maps to dune_size
-             word: (t, k) => 'Dunes ' + (2 * Math.pow(7, t) * k).toFixed(1) + '\u00a0mm\u00a0apart' },
-  lace:    { label: 'Wind',    ends: ['still', 'gusty'],   // key kept as 'lace'; maps to dune_wind
-             word: t => ['Straight', 'Gentle', 'Winding', 'Crossing', 'Wild'][Math.min(4, Math.floor(t * 5))] + ' crests' },
-  angle:   { label: 'Angle',   ends: ['across', 'along'],
-             word: t => Math.round(80 * t) + '\u00b0\u00a0crests' },
+  scale:  { label: 'Scale',  ends: ['texture', 'form'],
+            word: (t, k) => 'Dunes ' + (1.5 * Math.pow(12, Math.pow(t, 1.1)) * k).toFixed(1) + '\u00a0mm' },
+  height: { label: 'Height', ends: ['shallow', 'deep'],
+            word: t => 'Relief ' + Math.round(10 + 26 * t) + '%\u00a0of\u00a0size' },
+  crest:  { label: 'Crest',  ends: ['round', 'knife'],
+            word: t => ['Round', 'Soft', 'Creased', 'Sharp', 'Knife'][Math.min(4, Math.floor(t * 5))] + ' crests' },
+  swell:  { label: 'Swell',  ends: ['even', 'rolling'],
+            word: (t, k) => 'Swell ' + (2.2 * t * k).toFixed(1) + '\u00a0mm' },
+  melt:   { label: 'Melt',   ends: ['crisp', 'molten'],
+            word: t => ['Crisp', 'Fresh', 'Soft', 'Smooth', 'Molten'][Math.min(4, Math.floor(t * 5))] },
  },
 };
 

@@ -32,5 +32,5 @@ Give any helper one question, the ring codes, and a word limit.
 
 Report, under 150 words: two or three sentences of critique with the ring codes and sheet path,
 then at most three next moves, each naming a seed, a control and a direction
-("desert erosion 100: cups read machined; round the cup rims"). Say plainly if it is good.
+("desert crest 100: crests read as thin fins; soften them"). Say plainly if it is good.
 No code. Do not commit or push. Log a decision only if asked, as one line in the seed's `NOTES.md`.

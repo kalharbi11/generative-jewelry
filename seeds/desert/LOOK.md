@@ -1,46 +1,44 @@
 # Desert (Dunes): how it looks
-2026-12-08: erosion is now Scale and ridge/melt are softer; only the erosion row below is re-shot.
-From real sweeps, 2026-11-30, `desert_ring 0.1`, all seeds 0, size 8.5. Numbers: silver weight, band width.
-The studio look (all 50): 4.43 g, min wall 1.19 mm (grid effect, see SEED.md), width 2.5 to 6.5 mm.
-Lighter and wider-topped than Rock (6.47 g): a low dune crest on a thin band.
+2026-12-09: full redesign, `desert_ring 0.2`, five controls. Sheets from the scripted review
+(`studio/.cache/review_desert/`), all seeds 0, size 8.5, `detail` and `under` views at 256 px.
+Numbers: silver weight from `build`, one control moved, the rest at 50.
+The studio look (all 50): 5.80 g, min wall 1.53 mm, width 2.7 to 6.4 mm. Smooth sand surface, a few
+soft ridges over the top, a calm band below. Rock is 6.47 g.
 
 ## Controls at 0 / 50 / 100
 | control | 0 | 50 | 100 | best views |
 |---|---|---|---|---|
-| form | low smooth crest, a few pits; 3.43 g, top 5.1 mm | studio look | tall jagged crest, dunes reach down the sides; 6.04 g, top 7.6 mm | `hero,detail` |
-| ridge | broad soft swells; 5.0 g | rounded dunes | more, sharper small crests; 4.2 g. Subtle at 256 px | `detail` |
-| melt | crisper, more defined bumps; 4.57 g | soft | smoother, flowing skin, less detail; 4.23 g. Subtle at 256 px | `detail` |
-| erosion (Scale) | fine close ripples; 5.39 g | rolling dunes; 5.15 g | a few broad smooth swells; 4.83 g | `hero,detail` |
-| lace | plain smooth shank; 4.24 g, bottom 2.2 mm | barely visible | strands and see-through gaps on the underside; 4.56 g | `under` (the only clear view; `low` barely shows it) |
+| scale | fine dense dimples, hammered look; 5.42 g | a few lumpy dunes, 4.8 mm; 5.80 g | one broad smooth dune across the top, wider and taller band; 7.29 g, width to 6.8 mm | `detail,under` |
+| height | shallow, quiet top; 5.47 g | studio look | deeper dunes, ridges stand out; 6.08 g. Mild at 256 px | `detail` |
+| crest | round soft swells; 6.07 g | studio look | sharper crest lines, more knobby ridges; 5.62 g. Subtle at 256 px | `detail`, 384 to judge |
+| swell | even band, texture only, thin top; 4.72 g | studio look | big rolling mass, thick top with dunes on its highs; 6.90 g, tallest wall 3.9 mm | `hero,under` |
+| melt | crisp creases and small bumps; 5.80 g | slightly softened | smooth flowing skin, relief mostly gone; 5.79 g | `detail` |
 
 Notes:
-* Form is the big lever (3.4 to 6.0 g). Ridge and melt are quiet: use `--size 384` and `detail` to judge them.
-* Min wall reads 1.19 mm on every ring except erosion 0 (1.36). It does not track the controls.
-* Lace adds weight (strands thicken the underside) rather than removing it.
-* Cold desert builds take 1.3 to 3.7 s (form 100 slowest); sweeps take 13 to 22 s.
+* Scale and swell are the big levers (about 2 g each). Height is mid (0.6 g). Crest and melt barely move weight.
+* Melt changes the look only. Weight at 0 and 100 is the same.
+* Under `under`, swell and scale show as a wavy bottom edge; `detail` shows the top relief best.
+* Min wall reads 1.53 mm at size 8.5 on every extreme: the core sets it, not the controls.
+* Cold builds about 0.75 s; the review ran all five sweeps in about 55 s.
 
 ## Reproduce
 ```
-python studio/studio.py sweep desert form    --steps 0,50,100 --views hero,detail --size 256
-python studio/studio.py sweep desert ridge   --steps 0,50,100 --views detail --size 384
-python studio/studio.py sweep desert melt    --steps 0,50,100 --views detail --size 384
-python studio/studio.py sweep desert erosion --steps 0,50,100 --views hero,detail --size 256
-python studio/studio.py sweep desert lace    --steps 0,50,100 --views hero,under --size 256
+python studio/studio.py sweep desert scale  --steps 0,50,100 --views detail,under --size 256
+python studio/studio.py sweep desert height --steps 0,50,100 --views detail --size 256
+python studio/studio.py sweep desert crest  --steps 0,50,100 --views detail --size 384
+python studio/studio.py sweep desert swell  --steps 0,50,100 --views hero,under --size 256
+python studio/studio.py sweep desert melt   --steps 0,50,100 --views detail --size 256
 ```
 Sheets land in `studio/.cache/shots/`. Do not commit them.
 
 ## Good versus failed
-Good: a sculpted wind-worn top that softens into a thin, quiet band; cups and caves look worn
-in, with soft rims; the underside is plain or, with lace, opens into a few organic strands.
-Reads as sand and heat, clearly different from Rock's chisel and chip.
+Good: smooth sand surfaces with a few crisp crest lines; quiet sides and bottom; crests in no fixed
+direction. Reads as wind-formed sand, clearly different from Rock's chisel and chip.
 
 Failed, watch for:
-* square, box-edged cups (visible at form 100 and erosion 100 in `detail`): they read as machined,
-  not worn. This is the seed's main open visual issue.
-* jagged spikes on the crest at form 100 that look like noise, not dunes.
-* lace that looks like holes punched in a plain band rather than strands.
-* a fine stippled, orange-peel texture on smooth areas, visible at `--size 384` in `detail`;
-  check whether it is voxel noise or the viewer before judging the surface.
-* fine horizontal banding inside the bore in the `low` view (seen on every lace step); the bore should
-  read as a smooth cylinder.
+* thin fins poking past the band edges (high height with high crest).
+* knobs like vertebrae along the narrow lower band: it should carry only the smooth swell.
+* a rugged rock look at high crest with small scale: it should stay sand.
+* a fine stippled, orange-peel texture on smooth areas: this is viewer shading; check at `--size 384`
+  and in the numbers before judging the surface.
 * see-through gaps or floating bits near the bore (the finish stage should prevent both).

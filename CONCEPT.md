@@ -47,7 +47,7 @@ and expresses it as a set of forces the customer can turn up or down.
 | Seed | Process | What the parameters mean |
 |---|---|---|
 | **01 Rock** | a river stone, worked by hand | *form* how rocky, *cuts* chisel facets, *flow* how it wanders and leans on the finger, *mass* weight of the top, *shards* chipped facets |
-| **02 Desert** | wind and heat | *form* dune height and spread, *ridge* soft dunes → knife crests, *melt* a molten, folded skin, *erosion* caves and honeycomb worn into the top, *lace* the underside dissolving into strands |
+| **02 Desert** | wind and heat | *scale* fine sand → one big dune, *height* shallow → deep relief, *crest* soft swells → knife crests, *swell* the big landform under the dunes, *melt* a softened, flowing skin |
 | **Rock Field** (class project) | geological weathering of a panel | terrain, strata (hard and soft bands), flutes (runnels), caves (Remarkable Rocks), honeycomb (tafoni), melt and drips. A study of the same vocabulary at architectural scale, for CNC-cut foam |
 
 Shared formal language across the seeds:
@@ -112,11 +112,11 @@ drawn dials). **Line and dot** was chosen and built:
   number, and a word or real unit beside it. The dot grows slightly while
   dragged; the line has a tick at 50 (the studio value) with a soft snap.
 * **Real units, not abstract numbers.** The readout says "14 chisel cuts",
-  "Wall 3.3 mm", "52% chipped", "Dunes 1.2 mm", "Molten". It makes the
+  "Wall 3.3 mm", "52% chipped", "Dunes 4.8 mm", "Molten". It makes the
   parameters physical and gives the page its scientific, specimen-like tone.
 * **End words instead of min/max:** calm ↔ bold, few ↔ many, still ↔ drift,
-  fine ↔ heavy, clean ↔ shattered; low ↔ tall, soft ↔ sharp, crisp ↔ molten,
-  solid ↔ eroded, plain ↔ lace.
+  fine ↔ heavy, clean ↔ shattered; texture ↔ form, shallow ↔ deep, round ↔ knife,
+  even ↔ rolling, crisp ↔ molten.
 * **Regenerate is a word, not an icon.** A small, thin, outlined text button
   *regenerate* (founder's request), with the variation number (`· 02`) when
   re-rolled.

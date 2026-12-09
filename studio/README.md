@@ -61,7 +61,7 @@ The command prints the path and, per ring, weight, wall and width.
   The camera sits in direction (x, y, z) from the ring, in the viewer's frame: y up, z to the front
   (`front` is `0/0/1`, `top` is `0/1/0`, `hero` is `2.6/1.7/3.9`).
 * At 256 px `hero` and `top` show mostly the outline. Surface reads in `detail`; Rock `flow` and
-  Desert `lace` show only from `under`. Each seed's `LOOK.md` names the best views per control.
+  Desert `swell` show best from `under` and `hero`/`front`. Each seed's `LOOK.md` names the best views per control.
 
 Shots use the site's own `index.html` viewer, with its lighting and material.
 
@@ -84,7 +84,7 @@ under 0.5 %, else `different`.
 
 Use it to prove a faster generator makes the same ring: `stl rock -o /tmp/before.stl`, change the code,
 then `compare /tmp/before.stl + rock`. Checked: `rock + rock` gives 0.0 and `same form`; `rock + rock cuts=60`
-gives volume -1.4 % and `different`; `desert + desert lace=55` gives p95 0.03 mm and `different`.
+gives volume -1.4 % and `different`; a one-control change on Desert (old `lace=55`, measured before the 0.2 rebuild) gave p95 0.03 mm and `different`.
 
 How the distance works: points sampled on one surface are matched to the nearest triangles of the other
 (via its triangle centroids and dense samples), then the exact point-to-triangle distance is taken. A

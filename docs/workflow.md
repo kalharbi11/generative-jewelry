@@ -22,11 +22,11 @@ In a session without the Agent tool, the lead designer does the job itself with 
 | call | for | example request |
 |---|---|---|
 | nobody (do it yourself) | most loops: one change, one sheet | `python studio/studio.py sweep rock cuts --steps 0,50,100 --views detail --size 256` |
-| `design-lead` | does it serve CONCEPT.md, does it sit well beside the other seeds | "design-lead: desert erosion 0, 50, 100 next to rock at 50; is erosion 100 still Desert?" |
+| `design-lead` | does it serve CONCEPT.md, does it sit well beside the other seeds | "design-lead: desert scale 0, 50, 100 next to rock at 50; is scale 100 still Dunes?" |
 | `seed-rock` | a defined change to Rock | "seed-rock: shards above 80 chip less deeply; report under 120 words" |
-| `seed-desert` | a defined change to Desert | "seed-desert: round the rims of the honeycomb cups at erosion 100" |
+| `seed-desert` | a defined change to Desert | "seed-desert: crests at crest 100 and scale 20 read as thin fins; soften them" |
 | `render-tech` | a look without spending your own context on images | "render-tech: rock flow=0 + rock flow=100, views under,detail" |
-| `technical-lead` | anything technical: speed, the site, production | "technical-lead: is desert form 100 fast enough for the live site?" |
+| `technical-lead` | anything technical: speed, the site, production | "technical-lead: is desert scale 100 fast enough for the live site?" |
 | `optimizer` | faster generator, lighter mesh, same form (after a design is accepted) | "optimizer: speed up desert, keep the form" |
 | `tech-review` | castability and production check before going live | "tech-review: desert, all controls and sizes 3 and 16" |
 | `site-review` | fit with the site and server after control or build-time changes | "site-review: rock after the mass change" |
@@ -78,7 +78,7 @@ this is on `main` and the `CLAUDE_CODE_OAUTH_TOKEN` secret is set.
 * `--size 256` with `detail` shows surface; `hero` and `top` at 256 show only the silhouette.
   Use 384 only for subtle controls (Desert ridge and melt).
 * Pick views from the seed's `LOOK.md`: some controls are invisible from the top
-  (Rock flow needs `under`, Desert lace needs `under`).
+  (Rock flow needs `under`, Desert swell needs `hero` or `front`).
 * `sweep <seed> <control> --steps 0,50,100` answers "what does this control do" in one sheet.
 * Read `SEED.md` and `LOOK.md` before any code. Grep the generator, read one function.
 * Helpers: one question, ring codes, a word limit. Haiku for looking, Sonnet for changes and checks,

@@ -134,25 +134,26 @@ old grid cuts (`CUT_MODE = "grid"`). The page then gets an indexed triangle mesh
 (`int32 -3, nv, nt`). Quality `0 / 1 / 2` = 0.32 / 0.20 / 0.08 mm (live uses 0;
 2 = production STL). Safety floors: wall never below 1.8–1.9 mm, bore exact.
 
-### 02 Desert (`desert_ring.py`, `desert_ring 0.1`)
+### 02 Desert (`desert_ring.py`, `desert_ring 0.2`)
 
-Wind and heat: warped, ridged dunes on a heavy top, a molten skin, caves and
-nested honeycomb eaten into the top, and see-through lace on the lower sides.
+Wind and sand: only dunes. One sand surface wrapped round the finger, heavy at
+the top and quiet at the bottom, with no built-in direction.
 
 | Control | 0 → 100 |
 |---|---|
-| form | low, compact top → tall dunes, mass spreads (master intensity) |
-| ridge | soft rolling dunes → knife crests over broad flats |
-| melt | crisp → molten, folded, soft |
-| erosion | solid → caves + nested honeycomb |
-| lace | plain thin shank → strands and gaps on the lower band |
+| scale | fine sand texture (1.5 mm) → one big dune is the form (18 mm) |
+| height | shallow → deep relief (10 → 36 % of the dune size) |
+| crest | round soft swells → knife crests over broad flats |
+| swell | even band → big rolling landform the dunes ride on |
+| melt | crisp → softened, smooth flowing skin |
 
-A 3D field on a cylindrical voxel grid → surface nets → indexed quad mesh.
-Voxel size `0 / 1 / 2` = 0.17 / 0.13 / 0.08 mm. **Lost-wax rules built in:**
-protected core band, metal thinner than 0.55 mm removed, air gaps narrower
-than 0.45 mm closed, sealed voids filled, floating pieces removed, weight
-governor (about an 8 g silver cap before carving at US 8.5). About 2 s per change;
-a production export takes about 22 s and about 840 MB of memory.
+Each control has a seed. A 3D field on a cylindrical voxel grid (ridged fbm
+noise as a displacement over a superellipse dome) → surface nets → indexed quad
+mesh. Voxel size `0 / 1 / 2` = 0.17 / 0.13 / 0.08 mm. **Lost-wax rules built
+in:** protected core band, metal thinner than 0.55 mm removed, air gaps
+narrower than 0.45 mm closed, sealed voids filled, floating pieces removed, light weight
+governor (8 g silver cap at US 8.5, outward relief only).
+About 0.75 s per change at US 8.5; a production export takes about 6.5 s.
 
 ### Ring size (both rings)
 
@@ -212,7 +213,7 @@ python server.py                    # or: pypy server.py (faster Rock)
 * Running `server.py` with PyPy: Desert and Rock Field use `python3` from your
   PATH (override with `DESIGN_PYTHON=/path/to/python`); that Python needs numpy.
 * Each engine also runs alone, e.g.
-  `python seeds/desert/desert_ring.py form=60 erosion=80 --stl out.stl`.
+  `python seeds/desert/desert_ring.py scale=60 crest=80 --stl out.stl`.
 
 ## Production server
 
@@ -384,4 +385,4 @@ Then:
 | three.js | 0.170.0 (jsDelivr CDN, pinned in both HTML files) |
 | Fonts | Inter 300/400/500, IBM Plex Mono 300/400/500 (Google Fonts) |
 | cloudflared | latest release at setup time |
-| Engines | `website_ring 1.6`, `desert_ring 0.1`, `rock_field 0.4`, `cnc_relief 0.3` |
+| Engines | `website_ring 1.6`, `desert_ring 0.2`, `rock_field 0.4`, `cnc_relief 0.3` |
