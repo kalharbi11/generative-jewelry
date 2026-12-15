@@ -2,7 +2,7 @@
 
 The expanded business plan as a slideshow. A copy of `deck.html` (same stage, CSS, script, keys),
 grown from the pitch deck plus the full plan text (`docs/plans/granular_studio_business_plan.pdf`).
-Live: `/slides/business_plan.html`. The pitch deck `deck.html` stays as it is.
+Live: `/slides/business_plan.html`. The pitch deck `deck.html` stays as it is. Mid- and long-term expansion: `docs/plans/expansion_outline.md`.
 
 **Layers.** Each section (header tab) opens with a divider slide: big section number and title,
 one-sentence summary, the list of its slides. Slides inside are numbered `03.2` (section.slide)
