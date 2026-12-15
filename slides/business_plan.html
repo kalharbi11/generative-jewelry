@@ -398,7 +398,7 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
     <div><b>04</b><div><h3>Startup costs and unit economics</h3><span class="lab">04.1 to 04.8</span></div></div>
     <div><b>05</b><div><h3>Taxes</h3><span class="lab">05.1</span></div></div>
     <div><b>06</b><div><h3>Funding</h3><span class="lab">06.1 to 06.3</span></div></div>
-    <div><b>07</b><div><h3>Five years</h3><span class="lab">07.1 to 07.6</span></div></div>
+    <div><b>07</b><div><h3>Five years</h3><span class="lab">07.1 to 07.8</span></div></div>
     <div><b>08</b><div><h3>Sources</h3><span class="lab">Ten sources</span></div></div>
   </div>
 </section>
@@ -551,8 +551,8 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
     <div><span class="lab">February to March 2027</span><div class="mo">Feb–Mar</div><h3>Popup launch</h3>
       <p>One-day booth at a fair with prototypes and a configurator station. 20% launch promotion.</p>
       <div class="cost"><span class="lab">Booth and setup</span>$600–800</div></div>
-    <div class="goal later"><span class="lab">After March 2027</span><div class="mo">2028–29</div><h3>Production assistant</h3>
-      <p>The founder runs production in this phase. A full-time production assistant joins in the Studio phase (2028–29).</p>
+    <div class="goal later"><span class="lab">After March 2027</span><div class="mo">2029–30</div><h3>Production assistant</h3>
+      <p>The founder runs production in this phase. A part-time assistant joins in the Studio phase (2029–30), full time from 25 rings a week.</p>
       <div class="cost"><span class="lab">Wage</span>$25–30/h</div></div>
   </div>
   <div class="tot2">
@@ -942,7 +942,7 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
           <li><span>Photo and film, all year</span><span>$5,000</span></li>
           <li><span>Ads, 12 months</span><span>$9,000</span></li>
           <li><span>Creators, press, 3 popups</span><span>$4,000</span></li>
-          <li><span>Assistant, 70–80 h at $25–30</span><span>$2,000</span></li>
+          <li><span>Part-time assistant, 67 h at $30</span><span>$2,000</span></li>
         </ul></div>
     </div>
     <p class="note">Rule for ads: an order must cost less to win than the $139 it earns. Target: under $70.</p>
@@ -957,50 +957,41 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
   <div class="r">
     <span class="lab">Section 07 of 08</span>
     <h2>Five years</h2>
-    <p class="lead">Projection to 2031 in three phases: Launch, Studio, Store. The store opens when orders hold at 50 rings a week.</p>
+    <p class="lead">Projection to 2031 in three phases: Launch, Studio, Studio-store. The studio-store opens when orders hold at 45 rings a week.</p>
     <p class="note" style="margin:22px 0 0"><span class="ph">[To be expanded: mid and long term, see docs/plans/expansion_outline.md]</span></p>
-    <div class="rows c2 r3">
+    <div class="rows c2">
       <div><span class="lab">07.1</span><p>Projection</p></div>
       <div><span class="lab">07.2</span><p>Three phases</p></div>
       <div><span class="lab">07.3</span><p>Sales and contribution by year</p></div>
       <div><span class="lab">07.4</span><p>Founder role and pay</p></div>
-      <div><span class="lab">07.5</span><p>Team plan and payroll</p></div>
-      <div><span class="lab">07.6</span><p>Payroll against contribution</p></div>
+      <div><span class="lab">07.5</span><p>Team stages and hiring gates</p></div>
+      <div><span class="lab">07.6</span><p>Five-year profit, low end</p></div>
+      <div><span class="lab">07.7</span><p>Long-term team of 5–6</p></div>
+      <div><span class="lab">07.8</span><p>Low-end assumptions</p></div>
     </div>
   </div>
 </section>
 
-<!-- 07.1 PROJECTION. Projection: the numbers are in the comment below, edit the points to change it.
-     x = 310 + years since Jan 2027 * 238     y = 540 - rings a week * 7
-     Path B (funded):      0, 2.5, 6, 10, 14 by quarter in 2027, then 20 (mid 2028), 26, 40, 54, 68 at each year end
-     Path A (self-funded): 0, 1.5, 3, 5, 8 by quarter in 2027, 10 (spring 2028), then 16, 27, 40, 52 at each year end -->
+<!-- 07.1 PROJECTION. Gates: 15 a week part-time assistant, 25 full-time assistant, 45 studio-store. x = 310 + years since Jan 2027 * 238, y = 540 - rings a week * 7. Markers are where each curve crosses a gate (linear between polyline points). Generated from the points below. -->
 <section class="slide" data-sec="7" data-m="4-6" data-t="07.1 · Projection">
   <span class="lab">07.1 / Projection</span>
   <h2>Five-year projection</h2>
   <div class="chart">
-    <svg viewBox="0 0 1728 600" role="img" aria-label="Projected orders in rings a week, 2027 to 2031, for two paths. Path B, with grants and loans, reaches 10 a week in autumn 2027, 25 in late 2028 and 50 in autumn 2030. Path A, self-funded, reaches them in spring 2028, late 2029 and late 2031.">
+    <svg viewBox="0 0 1728 600" role="img" aria-label="Projected orders in rings a week, 2027 to 2031, for two paths. Path B, with grants and loans, reaches 15 a week in Q1 2028, 25 in Q4 2028 and 45 in Q2 2030. Path A, self-funded, reaches them in Q4 2028, Q4 2029 and Q2 2031.">
       <text x="310" y="26">Orders, rings a week · projected</text>
-      <line class="grid" x1="310" x2="1500" y1="190" y2="190"/><line class="grid" x1="310" x2="1500" y1="365" y2="365"/><line class="grid" x1="310" x2="1500" y1="470" y2="470"/>
+      <line class="grid" x1="310" x2="1500" y1="435" y2="435"/><line class="grid" x1="310" x2="1500" y1="365" y2="365"/><line class="grid" x1="310" x2="1500" y1="225" y2="225"/>
       <line class="axis" x1="310" x2="1500" y1="540" y2="540"/>
-      <text class="big" x="286" y="186" text-anchor="end">50 a week</text><text x="286" y="212" text-anchor="end">Open the store</text>
-      <text class="big" x="286" y="361" text-anchor="end">25 a week</text><text x="286" y="387" text-anchor="end">Studio team, showroom</text>
-      <text class="big" x="286" y="466" text-anchor="end">10 a week</text><text x="286" y="492" text-anchor="end">Hire an assistant</text>
+      <text class="big" x="286" y="431" text-anchor="end">15 a week</text><text x="286" y="457" text-anchor="end">Part-time assistant</text>
+      <text class="big" x="286" y="361" text-anchor="end">25 a week</text><text x="286" y="387" text-anchor="end">Full-time assistant</text>
+      <text class="big" x="286" y="221" text-anchor="end">45 a week</text><text x="286" y="247" text-anchor="end">Studio-store</text>
+      
       <g class="axis"><line x1="310" x2="310" y1="540" y2="552"/><line x1="548" x2="548" y1="540" y2="552"/><line x1="786" x2="786" y1="540" y2="552"/><line x1="1024" x2="1024" y1="540" y2="552"/><line x1="1262" x2="1262" y1="540" y2="552"/><line x1="1500" x2="1500" y1="540" y2="552"/></g>
       <text class="k" x="429" y="580" text-anchor="middle">2027</text><text class="k" x="667" y="580" text-anchor="middle">2028</text><text class="k" x="905" y="580" text-anchor="middle">2029</text><text class="k" x="1143" y="580" text-anchor="middle">2030</text><text class="k" x="1381" y="580" text-anchor="middle">2031</text>
       <polyline class="pa" points="310,540 369.5,529.5 429,519 488.5,505 548,484 607.5,470 786,428 1024,351 1262,260 1500,176"/>
       <polyline class="pb" points="310,540 369.5,522.5 429,498 488.5,470 548,442 667,400 786,358 1024,260 1262,162 1500,64"/>
-      <g class="ma">
-        <rect x="599.5" y="462" width="16" height="16"><title>Path A reaches 10 rings a week: spring 2028</title></rect>
-        <rect x="972.7" y="357" width="16" height="16"><title>Path A reaches 25 rings a week: late 2029</title></rect>
-        <rect x="1452.3" y="182" width="16" height="16"><title>Path A reaches 50 rings a week: late 2031</title></rect>
-      </g>
-      <g class="mb">
-        <rect x="480.5" y="462" width="16" height="16"><title>Path B reaches 10 rings a week: autumn 2027</title></rect>
-        <rect x="758.2" y="357" width="16" height="16"><title>Path B reaches 25 rings a week: late 2028</title></rect>
-        <rect x="1186" y="182" width="16" height="16"><title>Path B reaches 50 rings a week: autumn 2030</title></rect>
-      </g>
-      <text class="k" x="470" y="452" text-anchor="end">Autumn 2027</text><text class="k" x="748" y="347" text-anchor="end">Late 2028</text><text class="k" x="1176" y="172" text-anchor="end">Autumn 2030</text>
-      <text x="626" y="500">Spring 2028</text><text x="999" y="395">Late 2029</text><text x="1478" y="224">Late 2031</text>
+      <g class="ma"><rect x="748.2" y="427" width="16" height="16"><title>Path A reaches 15 rings a week: Q4 2028</title></rect><rect x="972.7" y="357" width="16" height="16"><title>Path A reaches 25 rings a week: Q4 2029</title></rect><rect x="1353.2" y="217" width="16" height="16"><title>Path A reaches 45 rings a week: Q2 2031</title></rect></g>
+      <g class="mb"><rect x="559.8" y="427" width="16" height="16"><title>Path B reaches 15 rings a week: Q1 2028</title></rect><rect x="758.2" y="357" width="16" height="16"><title>Path B reaches 25 rings a week: Q4 2028</title></rect><rect x="1101" y="217" width="16" height="16"><title>Path B reaches 45 rings a week: Q2 2030</title></rect></g>
+      <text class="k" x="549.8" y="425" text-anchor="end">Q1 2028</text><text class="k" x="748.2" y="355" text-anchor="end">Q4 2028</text><text class="k" x="1091" y="215" text-anchor="end">Q2 2030</text><text x="774.2" y="465">Q4 2028</text><text x="998.7" y="395">Q4 2029</text><text x="1379.2" y="255">Q2 2031</text>
       <text class="big" x="1518" y="60">Path B</text><text x="1518" y="86">Grants and loans</text>
       <text class="big" x="1518" y="156">Path A</text><text x="1518" y="182">Self-funded</text>
     </svg>
@@ -1013,32 +1004,33 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
   <span class="lab">07.2 / Three phases</span>
   <h2>Five-year plan in three phases</h2>
   <div class="hz full">
-    <div><span class="lab">Now · 2026 to 2027</span><h3>Launch</h3>
+    <div><span class="lab">Now · 2026 to 2028</span><h3>Launch</h3>
       <ul>
-        <li><span class="lab">Team</span>The founder alone</li>
+        <li><span class="lab">Team</span>Founder only, no salary</li>
         <li><span class="lab">Product</span>Five seeds. Silver rings.</li>
         <li><span class="lab">Sold through</span>The site and popups</li>
-        <li><span class="lab">Sales</span>$50–80k in the first year</li>
+        <li><span class="lab">Sales</span>$37–131k a year</li>
       </ul>
-      <div class="go"><span class="lab">Moves on when</span>Orders hold at 10 rings a week</div></div>
-    <div><span class="lab">Next · 2028 to 2029</span><h3>Studio</h3>
+      <div class="go"><span class="lab">Moves on when</span>Orders hold at 15 rings a week</div></div>
+    <div><span class="lab">Next · 2029 to 2030</span><h3>Studio</h3>
       <ul>
-        <li><span class="lab">Team</span>Founder 10 h a week, production assistant, 3D designer</li>
+        <li><span class="lab">Team</span>Founder 10 h a week ($36,400), one assistant (part time, then full time), freelance seed designer ($20,000 a year)</li>
         <li><span class="lab">Product</span>Ten seeds. Pendants, earrings, gold to order.</li>
-        <li><span class="lab">Sold through</span>Site, popups, stockists, a showroom</li>
-        <li><span class="lab">Sales</span>$150–370k a year</li>
+        <li><span class="lab">Sold through</span>Site, popups, stockists</li>
+        <li><span class="lab">Sales</span>$235–366k a year</li>
       </ul>
-      <div class="go"><span class="lab">Moves on when</span>Orders hold at 50 a week and rent is under 15% of sales</div></div>
-    <div><span class="lab">Later · 2030 to 2031</span><h3>Store</h3>
+      <div class="go"><span class="lab">Gates</span>Full-time assistant from 25 rings a week. Studio-store from 45.</div></div>
+    <div><span class="lab">Later · 2031 on</span><h3>Studio-store</h3>
       <ul>
-        <li><span class="lab">Team</span>Eight: founder, two assistants, designer, 3D designer, technical designer, creative director, PR and marketing</li>
+        <li><span class="lab">Team</span>Founder, two assistants (production and the counter), part-time designer</li>
         <li><span class="lab">Product</span>Guest-designer seeds, new materials</li>
         <li><span class="lab">Sold through</span>A studio-store in New York, plus the site</li>
-        <li><span class="lab">Sales</span>$370–700k a year</li>
+        <li><span class="lab">Sales</span>$502k in 2031</li>
       </ul>
-      <div class="go"><span class="lab">Goal</span>A place where people design a ring and see how it is made</div></div>
+      <div class="go"><span class="lab">Opens when</span>Orders hold at 45 rings a week</div></div>
   </div>
 </section>
+
 
 <!-- 07.3 SALES AND CONTRIBUTION -->
 <section class="slide" data-sec="7" data-m="4-6" data-t="07.3 · Sales and contribution by year">
@@ -1063,55 +1055,97 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
     <div><span class="lab">Role</span><p>Supervises an automated production pipeline and designs new seeds.</p></div>
     <div><span class="lab">Time</span><p>Not full time.</p></div>
   </div>
-  <div class="tbl lg" style="--c:340px 1fr 260px;margin-top:40px">
+  <div class="tbl lg" style="--c:420px 1fr 300px;margin-top:40px">
     <div class="h"><span>Phase</span><span class="b">Pay basis</span><span>Yearly</span></div>
-    <div><span>Launch, 2026–27</span><span class="b" style="font-size:28px;color:var(--ink)">No salary. Owner draw from net profit after the 25–30% tax set-aside.</span><span>Draw</span></div>
-    <div><span>Studio, 2028–29</span><span class="b" style="font-size:28px;color:var(--ink)">$70 an hour × 10 hours a week</span><span>$36,400</span></div>
-    <div class="t"><span>Store, 2030–31</span><span class="b" style="font-size:28px;color:var(--ink)">Salary</span><span>$70,000</span></div>
+    <div><span>Launch, 2026–28</span><span class="b" style="font-size:28px;color:var(--ink)">No salary. Owner draw from profit after the 30% set-aside, 2027 and 2028.</span><span>$12.6k · $53.8k</span></div>
+    <div><span>Studio, studio-store</span><span class="b" style="font-size:28px;color:var(--ink)">$70 an hour × 10 hours a week, plus profit</span><span>$36,400</span></div>
+    <div class="t"><span>Team of 5–6</span><span class="b" style="font-size:28px;color:var(--ink)">Salary, only when the founder is the creative manager</span><span>$70,000</span></div>
   </div>
-  <p class="note" style="margin-top:28px">Launch example: the 29-ring month (04.7) leaves $2,831–3,568 after the tax set-aside.</p>
+  <p class="note" style="margin-top:28px">Launch draws are at the low end: price $210, Path A volumes (07.8).</p>
 </section>
 
-<!-- 07.5 TEAM PLAN AND PAYROLL -->
-<section class="slide" data-sec="7" data-m="4-6" data-t="07.5 · Team plan and payroll">
-  <span class="lab">07.5 / Team plan and payroll</span>
-  <h2>Team plan and payroll</h2>
-  <div class="tbl" style="--c:1fr 130px 1fr 300px">
-    <div class="h"><span>Role</span><span class="b">Starts</span><span class="b">Pay basis</span><span>Yearly cost</span></div>
-    <div><span>Founder</span><span class="b">Studio</span><span class="b">See 07.4</span><span>$36,400 / $70,000</span></div>
-    <div><span>Production assistant 1</span><span class="b">Studio</span><span class="b">Full time, $25–30/h × 2,080 h</span><span>$52,000–62,400</span></div>
-    <div><span>3D designer</span><span class="b">Studio</span><span class="b">Salary</span><span>$70,000</span></div>
-    <div><span>Production assistant 2</span><span class="b">Store</span><span class="b">Full time, $25–30/h × 2,080 h</span><span>$52,000–62,400</span></div>
-    <div><span>Designer (jewelry)</span><span class="b">Store</span><span class="b">Salary</span><span class="ph">[to research]</span></div>
-    <div><span>Technical designer</span><span class="b">Store</span><span class="b">Salary</span><span class="ph">[to research]</span></div>
-    <div><span>Creative director / studio manager</span><span class="b">Store</span><span class="b">Salary, leads the team</span><span class="ph">[to research]</span></div>
-    <div><span>PR and marketing</span><span class="b">Store</span><span class="b">Salary</span><span class="ph">[to research]</span></div>
-    <div class="t"><span>Studio-phase payroll</span><span class="b"></span><span class="b" style="font-weight:400;color:var(--ink)">Founder, assistant 1, 3D designer</span><span>$158,400–168,800</span></div>
-    <div class="t"><span>Store-phase payroll, known roles</span><span class="b"></span><span class="b" style="font-weight:400;color:var(--ink)">Plus the four roles to research</span><span>$244,000–264,800</span></div>
+<!-- 07.5 TEAM STAGES -->
+<section class="slide" data-sec="7" data-m="4-6" data-t="07.5 · Team stages and hiring gates">
+  <span class="lab">07.5 / Team stages and hiring gates</span>
+  <h2>Team stages and hiring gates</h2>
+  <div class="tbl lg" style="--c:180px 120px 1fr 215px 150px 190px;margin-top:26px">
+    <div class="h"><span>Stage</span><span>Starts at</span><span class="b">Team</span><span>Fixed cost a year</span><span>Break-even</span><span>Profit at start</span></div>
+    <div><span>Launch</span><span>0</span><span class="b" style="color:var(--ink)">Founder, unpaid</span><span>$5,000</span><span>0.7</span><span>–</span></div>
+    <div><span>Studio A</span><span>15</span><span class="b" style="color:var(--ink)">Founder 10 h a week, assistant part time</span><span>$82,720</span><span>12.1</span><span>$19.5k</span></div>
+    <div><span>Studio B</span><span>25</span><span class="b" style="color:var(--ink)">Founder, assistant full time, freelance designer $20k</span><span>$137,040</span><span>20.1</span><span>$33.4k</span></div>
+    <div><span>Studio-store</span><span>45</span><span class="b" style="color:var(--ink)">Founder, 2 assistants, part-time designer, rent $48k</span><span>$278,180</span><span>40.8</span><span>$28.6k</span></div>
+    <div><span>Team of 5</span><span>65</span><span class="b" style="color:var(--ink)">Founder as creative manager $70k, 2 assistants, 3D designer, part-time designer</span><span>$388,780</span><span>57.0</span><span>$54.4k</span></div>
+    <div class="t"><span>Team of 6</span><span>75</span><span class="b" style="color:var(--ink);font-weight:400">Team of 5 plus a hired creative manager</span><span>$465,780</span><span>68.3</span><span>$45.5k</span></div>
   </div>
-  <p class="note">Before employer payroll taxes and benefits. Store-phase known roles: founder, two assistants, 3D designer.</p>
+  <p class="note" style="margin-top:26px">Starts at and break-even are in rings a week. Fixed cost includes wages plus 10%, rent and overhead. Marketing is in the per-ring figure. Profit at start is a year at that volume.</p>
 </section>
 
-<!-- 07.6 PAYROLL AGAINST CONTRIBUTION -->
-<section class="slide" data-sec="7" data-m="4-6" data-t="07.6 · Payroll against contribution">
-  <span class="lab">07.6 / Payroll against contribution</span>
-  <h2>Payroll against contribution</h2>
-  <div class="tbl sm" style="--c:1fr 300px 300px;margin-top:18px">
-    <div class="h"><span>Studio phase, 2029</span><span>Path A</span><span>Path B</span></div>
-    <div><span>Contribution</span><span>$158–187k</span><span>$243–287k</span></div>
-    <div><span>Payroll, 07.5</span><span>$158–169k</span><span>$158–169k</span></div>
-    <div class="s"><span>Left for rent and marketing</span><span>−$11k to $29k</span><span>$74–129k</span></div>
-    <div class="h" style="margin-top:14px"><span>Store phase, 2031</span><span>Path A</span><span>Path B</span></div>
-    <div><span>Contribution</span><span>$339–400k</span><span>$449–530k</span></div>
-    <div><span>Payroll, known roles, 07.5</span><span>$244–265k</span><span>$244–265k</span></div>
-    <div><span>Rent at the 15% cap</span><span>$75–81k</span><span>$100–107k</span></div>
-    <div class="s"><span>Left for four unpriced roles, marketing, tax</span><span>−$7k to $81k</span><span>$77–186k</span></div>
+<!-- 07.6 FIVE-YEAR PROFIT -->
+<section class="slide" data-sec="7" data-m="4-6" data-t="07.6 · Five-year profit, low end">
+  <span class="lab">07.6 / Five-year profit, low end</span>
+  <h2>Five-year profit, low end</h2>
+  <div class="tbl md" style="--c:90px 220px 170px repeat(6,1fr);margin-top:26px">
+    <div class="h"><span>Year</span><span>Rings (a week)</span><span class="b">Stage</span><span>Sales</span><span>Contribution</span><span>Marketing</span><span>Fixed costs</span><span>Pre-tax profit</span><span>After set-aside</span></div>
+    <div><span>2027</span><span>175 (3.4)</span><span class="b" style="color:var(--ink)">Launch</span><span>$36,750</span><span>$24,782</span><span>$1,838</span><span>$5,000</span><span>$17,944</span><span>$12,561</span></div>
+    <div><span>2028</span><span>624 (12.0)</span><span class="b" style="color:var(--ink)">Launch</span><span>$131,040</span><span>$88,365</span><span>$6,552</span><span>$5,000</span><span>$76,813</span><span>$53,769</span></div>
+    <div><span>2029</span><span>1,118 (21.5)</span><span class="b" style="color:var(--ink)">Studio A</span><span>$234,780</span><span>$158,320</span><span>$11,739</span><span>$82,720</span><span>$63,861</span><span>$44,703</span></div>
+    <div><span>2030</span><span>1,742 (33.5)</span><span class="b" style="color:var(--ink)">Studio B</span><span>$365,820</span><span>$246,685</span><span>$18,291</span><span>$137,040</span><span>$91,354</span><span>$63,948</span></div>
+    <div class="t"><span>2031</span><span>2,392 (46.0)</span><span class="b" style="color:var(--ink);font-weight:500">Studio-store</span><span>$502,320</span><span>$338,731</span><span>$25,116</span><span>$278,180</span><span>$35,435</span><span>$24,805</span></div>
   </div>
-  <div class="rows end">
-    <div><span class="lab">Studio</span><p>Path B covers payroll and leaves $74–129k. Path A is near break-even.</p></div>
-    <div><span class="lab">Store</span><p>Path B leaves $77–186k and Path A leaves −$7k to $81k for four unpriced roles, marketing and tax.</p></div>
-    <div><span class="lab">Finding</span><p>The eight-person team does not fit within 2031 contribution at the projected volumes. The four Store roles must be phased, part time, or tied to a higher volume gate. Their salaries are the first research item.</p></div>
+  <p class="note" style="margin-top:26px">Low end: price $210, Path A volumes, marketing 5% of sales. After set-aside is after a 30% tax set-aside. From 2029 the founder is also paid $36,400 inside fixed costs. Store fit-out is not included yet (to research).</p>
+</section>
+
+<!-- 07.7 LONG-TERM TEAM -->
+<section class="slide" data-sec="7" data-m="4-6" data-t="07.7 · Long-term team of 5–6">
+  <span class="lab">07.7 / Long-term team of 5–6</span>
+  <h2>Long-term team of 5–6</h2>
+  <div class="econ sm" style="grid-template-columns:repeat(4,1fr);margin-top:30px">
+    <div><span class="lab">Team of 5 breaks even</span><b>57 a week</b></div>
+    <div><span class="lab">Team of 6 breaks even</span><b>68 a week</b></div>
+    <div><span class="lab">Curve, end of 2031</span><b>~52 a week</b></div>
+    <div class="dk"><span class="lab">Studio B, 2030</span><b>$91k pre-tax</b></div>
   </div>
+  <div class="rows" style="margin-top:36px">
+    <div><span class="lab">Team of 5–6</span><p>The team of 5 breaks even at 57 rings a week ($622k sales); the team of 6 at 68 ($745k). The low-end curve reaches about 52 a week at the end of 2031. The full team comes after 2031, and only if volume keeps growing.</p></div>
+    <div><span class="lab">Studio B</span><p>At 25–35 rings a week, with two to three people and no rent, it earns the most profit for the least risk: $91k before tax in 2030 at the low end, with the founder paid.</p></div>
+    <div><span class="lab">Studio-store</span><p>It lowers profit in its first year ($35k in 2031). It is a choice for presence, not for margin. Open it only when orders hold at 45 a week.</p></div>
+    <div><span class="lab">Designers</span><p>Freelance per seed first, then part time, then full time.</p></div>
+  </div>
+</section>
+
+<!-- 07.8 LOW-END ASSUMPTIONS -->
+<section class="slide" data-sec="7" data-m="4-6" data-t="07.8 · Low-end assumptions">
+  <span class="lab">07.8 / Low-end assumptions</span>
+  <h2>Low-end assumptions</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:64px;margin-top:26px;align-items:start">
+    <div class="tbl md" style="--c:1fr 200px;margin-top:0">
+      <div class="h"><span>Per ring</span><span>Amount</span></div>
+      <div><span>Price</span><span>$210</span></div>
+      <div><span>Print</span><span>$2</span></div>
+      <div><span>Casting</span><span>$40</span></div>
+      <div><span>Polishing</span><span>$15</span></div>
+      <div><span>Packaging</span><span>$5</span></div>
+      <div class="s"><span>Cost to make</span><span>$62</span></div>
+      <div><span>Card fee</span><span>$6.39</span></div>
+      <div class="s"><span>Contribution</span><span>$141.61</span></div>
+      <div><span>Marketing</span><span>5% of sales</span></div>
+      <div class="t"><span>Contribution after marketing</span><span>$131.11</span></div>
+    </div>
+    <div class="tbl md" style="--c:1fr 250px;margin-top:0">
+      <div class="h"><span>Staff and fixed costs</span><span>Amount</span></div>
+      <div><span>Assistant, full time, 2,080 h at $30/h</span><span>$62,400</span></div>
+      <div><span>Assistant, part time, 20 h a week</span><span>$31,200</span></div>
+      <div><span>3D designer</span><span>$70,000</span></div>
+      <div><span>Part-time designer</span><span>$35,000</span></div>
+      <div><span>Creative manager <span class="m">(to research)</span></span><span>$70,000</span></div>
+      <div><span>Employer taxes, insurance <span class="m">(to research)</span></span><span>+10% of wages</span></div>
+      <div><span>Studio-store rent <span class="m">(to research)</span></span><span>$4,000 a month</span></div>
+      <div><span>Other overhead, $18,000 with a store</span><span>$12,000 a year</span></div>
+      <div><span>Tax set-aside</span><span>30%</span></div>
+      <div class="s"><span>Volumes</span><span>Path A curve</span></div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:22px">Assistants are paid at the top of the $25–30/h range. Other overhead is software, insurance, accountant and server.</p>
 </section>
 
 
@@ -1126,8 +1160,8 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
 <!-- 11 CLOSE -->
 <section class="slide dark close" data-sec="0" data-m="0-6" data-t="Summary">
   <span class="lab">Summary</span>
-  <h2>$1,815–2,115 <span class="m">launch budget</span><br>$5–20k <span class="m">grants and loans sought</span><br>2031 <span class="m">a store in New York</span></h2>
-  <p class="note">The launch is paid back by 12–16 rings. The store opens when orders hold at 50 rings a week.</p>
+  <h2>$1,815–2,115 <span class="m">launch budget</span><br>$5–20k <span class="m">grants and loans sought</span><br>2031 <span class="m">a studio-store in New York,<br>from 45 rings a week</span></h2>
+  <p class="note">The launch is paid back by 12–16 rings. The studio-store opens when orders hold at 45 rings a week.</p>
   <div class="meta">
     <div><span class="lab">Studio</span>Granular Studio LLC</div>
     <div><span class="lab">Made in</span>New York City</div>
@@ -1140,7 +1174,7 @@ body.grid .slide{position:relative;display:flex;width:1920px;height:1080px;curso
 (function () {
   var SEC = ['Project', 'How it works', 'Launch', 'Costs', 'Taxes', 'Funding', 'Five years', 'Sources'];
   // milestone rail in the footer. A slide sets data-m="4" or data-m="1-3": earlier ones are filled, these are dark, later ones are empty.
-  var MS = ['Built', 'Prototypes', 'Online', 'Popup', '10 a week', 'Studio', 'Store'];
+  var MS = ['Built', 'Prototypes', 'Online', 'Popup', '10 a week', '25 a week', '45 a week'];
   var stage = document.getElementById('stage'), S = [].slice.call(document.querySelectorAll('.slide')), cur = 0;
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   S.forEach(function (s, i) {

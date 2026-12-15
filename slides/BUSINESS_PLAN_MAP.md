@@ -23,7 +23,7 @@ Names: the deck uses Quarry and Dunes (newer). The plan said Rock and Desert. Us
 | 02.1 | Six steps | plan §2 + deck 04 steps | Seed development (ranges tested at extremes; configurator reports weight, min wall, band width live) · Configuration (adjust or regenerate, 3D, specimen code records exact values) · Order (US size sets price $210–225, customer pays shipping) · Weekly batch (printing service, $20 per run of up to 20) · Casting and polishing (Vijay's Casting NYC, 48 h + up to 48 h) · Packaging and delivery (card with seed and specimen code). |
 | 02.2 | Made to order, platform | plan §2 | No finished inventory, each casting paid for before it is produced. Configurator: Python app, runs in the browser, already built. Server upgrade $40/month for 100 concurrent users. |
 | 03 | Divider: Self-Launch Phase | new | Founder runs design, production coordination, photography, social, sales. |
-| 03.1 | Timeline | plan §3 | road layout: Prototyping Dec 2026 · Online launch Jan 2027 · Popup Feb–Mar 2027 · Next step after Mar 2027 (full-time production assistant at $25–30/h joins in the Studio phase, 2028–29; the founder runs production until then). One line each from the plan. |
+| 03.1 | Timeline | plan §3 | road layout: Prototyping Dec 2026 · Online launch Jan 2027 · Popup Feb–Mar 2027 · Next step after Mar 2027 (full-time production assistant at $25–30/h joins in the Studio phase, 2029–30, full time from 25 rings a week; the founder runs production until then). One line each from the plan. |
 | 03.2 | Popup launch | plan §3 | One-day booth at a fair via existing contacts. Prototypes on display, an interactive station (screen running the configurator, visitors design and order on site). 20% launch promotion at the booth; those orders join the next weekly batch. |
 | 04 | Divider: Startup costs and unit economics | new | $139–163 profit per ring founder-run, $118–146 with a paid assistant (Studio phase, $25–30/h). Launch needs $1,695–1,995 one-time + $40/month. |
 | 04.1 | Two production routes | plan §4 | Route A: caster prints, $60–70 casting incl. print + $15 polish = $75–85/ring. Route B (chosen): resin print service $20/run of up to 20 → Vijay's $30–40, 48 h → polishing $15, up to 48 h = $46–60/ring. Show as two flow rows. |
@@ -42,10 +42,12 @@ Names: the deck uses Quarry and Dunes (newer). The plan said Rock and Desert. Us
 | 06.3 | Use of funds | deck 08 | Keep. |
 | 07 | Divider: Five years | new | Mark: mid and long term to be expanded (see `docs/plans/expansion_outline.md`). |
 | 07.1 | Projection | deck 09 | Keep. |
-| 07.2 | Three phases | deck 10 | Keep; team lines updated (Studio: founder 10 h a week, assistant, 3D designer; Store: eight roles). |
+| 07.2 | Three phases | deck 10, rewritten | Launch 2026–28 (founder only), Studio 2029–30, Studio-store 2031 on. Gates: 15, 25 and 45 rings a week. |
 | 07.3 | Sales and contribution by year | expansion_outline §2 | Table, Path A and B, rings, sales, contribution 2027–2031. |
-| 07.4 | Founder role and pay | owner | No salary in Launch (owner draw); Studio $70/h × 10 h a week = $36,400; Store $70,000. |
-| 07.5 | Team plan and payroll | owner | Role, start, pay basis, yearly cost. Studio payroll $158,400–168,800; Store known $244,000–264,800 plus four roles to research. |
-| 07.6 | Payroll against contribution | analysis | Studio 2029 and Store 2031 against payroll and the 15% rent cap. The eight-person team does not fit within 2031 contribution. |
+| 07.4 | Founder role and pay | owner | No salary in Launch (draw $12.6k 2027, $53.8k 2028); $36,400 in Studio; $70,000 only with a team of 5–6. |
+| 07.5 | Team stages and hiring gates | owner model | Stage, start, team, fixed cost, break-even, profit at start (Launch to team of 6). |
+| 07.6 | Five-year profit, low end | owner model | Per year 2027–2031: rings, stage, sales, contribution, marketing, fixed costs, profit, after 30% set-aside. |
+| 07.7 | Long-term team of 5–6 | owner model | Break-even 57 and 68 a week; Studio B is the best risk-adjusted stage; studio-store is a choice for presence. |
+| 07.8 | Low-end assumptions | owner model | Per-ring basis, wages, rent, overhead; items marked to research. |
 | 08 | Sources | plan §6 | The 10 sources, numbered. |
 | — | Summary | deck 11 | Keep. |
