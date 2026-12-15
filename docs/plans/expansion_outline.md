@@ -3,6 +3,13 @@
 For slide sections 06 Funding and 07 Five years. Tags: **FILL NOW** (arithmetic from existing numbers), **RESEARCH**, **OWNER**.
 Base numbers: price $210–225; contribution before labor $142–167 a ring (print $1–2, casting $30–40, polish $15, packaging $5, Stripe fee). Curves from the comment above deck slide 09.
 
+## Owner decisions, Dec 15 2026
+* Founder: supervises an automated pipeline, designs new seeds, not full time. Launch: no salary, owner draw from profit. Studio: $70/h × 10 h a week ($36,400 a year). Store: $70,000 salary.
+* Production assistant: not in the Self-Launch Phase. Joins in the Studio phase, full time, $25–30/h (not $20).
+* Studio team: founder, 1 production assistant, 1 3D designer ($70,000).
+* Store team (eight): founder, 2 assistants, designer, 3D designer, technical designer, creative director / studio manager, PR and marketing. Salaries of the last four: to research.
+* Tone: analytical business plan, not a pitch deck.
+
 ## 1. Gaps, most important first
 1. **Yearly P&L and cash flow.** Only one month and one batch are costed. No fixed costs, team or rent by year.
 2. **Market and customer.** Who buys, how many, at what price. Nothing yet.
