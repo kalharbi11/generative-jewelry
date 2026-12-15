@@ -264,6 +264,7 @@ def allowed(mod):
 
 
 SLIDES_HOST = "slides.ring"   # Host header sent by the slides tunnel (setup.sh, ring-slides-tunnel)
+PLAN_HOST = "plan.ring"       # Host header sent by the business plan tunnel (setup.sh, ring-plan-tunnel)
 HOST = os.environ.get("HOST", "127.0.0.1")   # local only; the tunnel connects here
 PORT = int(os.environ.get("PORT", "8000"))
 EXPORT_KEY = os.environ.get("EXPORT_KEY", "")   # see the note at the top
@@ -516,8 +517,11 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         # the second tunnel (ring-slides-tunnel) sends Host: slides.ring, so its bare address opens
         # the deck; /?demo=1 and everything else still work there for the deck's live phone
-        if self.path == "/" and (self.headers.get("Host") or "").split(":")[0] == SLIDES_HOST:
+        host = (self.headers.get("Host") or "").split(":")[0]
+        if self.path == "/" and host == SLIDES_HOST:
             return self._send(302, b"", extra={"Location": "/slides/deck.html"})
+        if self.path == "/" and host == PLAN_HOST:     # third tunnel: the full business plan slideshow
+            return self._send(302, b"", extra={"Location": "/slides/business_plan.html"})
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self._send(200, f.read(), "text/html; charset=utf-8")

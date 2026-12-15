@@ -6,7 +6,7 @@ The owner's presentation deck. One HTML file, `deck.html`, a 1920x1080 stage sca
 * Own address: a second quick tunnel opens the deck at its bare address. On the server, `ring-url slides` prints it (it also shows in the deploy Action log).
 * Live: `https://<site>/slides/` opens `deck.html`. The site address is a Cloudflare quick tunnel. It can change when the server restarts. On the server, `ring-url` prints it.
 * Local: `python server.py`, then http://localhost:8000/slides/. Plain python works, but each ring change takes 5 to 9 s. PyPy is faster.
-* Full business plan (32 slides, sections and dividers): `/slides/business_plan.html`. Map: `BUSINESS_PLAN_MAP.md`.
+* Full business plan (32 slides): `/slides/business_plan.html`, or its own address (third quick tunnel): `ring-url plan` on the server. Map: `BUSINESS_PLAN_MAP.md`.
 * From disk: open `slides/deck.html` in a browser. The live phone cannot load, so the deck plays `media/ring_demo.webm` instead.
 * `?grid` in the URL starts in grid view.
 
