@@ -6,8 +6,8 @@ Base numbers: price $210–225; contribution before labor $142–167 a ring (pri
 ## Owner decisions, Dec 15 2026
 * Founder: supervises an automated pipeline, designs new seeds, not full time. Launch: no salary, owner draw from profit. Studio: $70/h × 10 h a week ($36,400 a year). Store: $70,000 salary.
 * Production assistant: not in the Self-Launch Phase. Joins in the Studio phase, full time, $25–30/h (not $20).
-* Studio team: founder, 1 production assistant, 1 3D designer ($70,000).
-* Store team (eight): founder, 2 assistants, designer, 3D designer, technical designer, creative director / studio manager, PR and marketing. Salaries of the last four: to research.
+* Small business by intent. Never eight people. Long-term team 5–6: 2 assistants (production and the store counter), 2 designers (one part time), a creative manager (can be the founder).
+* Low-end numbers throughout. Model: price $210, contribution $141.61 a ring, $131.11 after 5% marketing. Hiring by gates: Studio A at 15 a week, Studio B at 25, studio-store at 45, team of 5 at about 57 (break-even), team of 6 at about 68.
 * Tone: analytical business plan, not a pitch deck.
 
 ## 1. Gaps, most important first
